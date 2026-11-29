@@ -1,7 +1,7 @@
 // Keep route metadata and permission keys together for registration and UI use.
 const roleTitle = 'Roles';
 const rolePath = '/roles';
-const roleViewPermission = 'roles.view';
+const rolelistPermission = 'roles.view';
 const roleCreatePermission = 'roles.create';
 const roleUpdatePermission = 'roles.update';
 const roleDeletePermission = 'roles.delete';

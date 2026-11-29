@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:__package__/core/presentation/app_back_button.dart';
 import 'package:__package__/core/presentation/error_message.dart';
 import 'package:__package__/core/presentation/responsive_layout.dart';
+import 'package:__package__/core/presentation/pagination_bar.dart';
 import 'package:__package__/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:__package__/features/__snake__/__singular___config.dart';
 import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
@@ -38,14 +39,38 @@ class __pascal__Page extends StatelessWidget {
                 ],
               ),
             )
-          : (state.value ?? []).isEmpty
-            ? const Center(child: Text('No __title__ records yet.'))
-            : ResponsiveLayout(
+          : Builder(
+              builder: (context) {
+                final page = state.value!;
+                final cubit = context.read<__pascal__Cubit>();
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          if (user?.canAccess(__camel__CreatePermission) ??
+                              false)
+                            FilledButton.icon(
+                              onPressed: () => _edit(context),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Create'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: page.items.isEmpty
+                          ? const Center(
+                              child: Text('No __title__ records yet.'),
+                            )
+                          : ResponsiveLayout(
                 mobileBuilder: (context) => ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: state.value!.length,
+                  itemCount: page.items.length,
                   itemBuilder: (context, index) {
-                    final item = state.value![index];
+                    final item = page.items[index];
                     return Card(
                       child: ListTile(
                         title: Text(item.name),
@@ -70,7 +95,7 @@ class __pascal__Page extends StatelessWidget {
                           DataColumn(label: Text('Actions')),
                         ],
                         rows: [
-                          for (final item in state.value!)
+                          for (final item in page.items)
                             DataRow(cells: [
                               DataCell(Text(item.name)),
                               DataCell(__pascal__Actions(
@@ -85,14 +110,19 @@ class __pascal__Page extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-      floatingActionButton: user?.canAccess(__camel__CreatePermission) ?? false
-          ? FloatingActionButton.extended(
-              onPressed: () => _edit(context),
-              icon: const Icon(Icons.add),
-              label: const Text('Create'),
-            )
-          : null,
+                          ),
+                    ),
+                    PaginationBar(
+                      currentPage: page.currentPage,
+                      lastPage: page.lastPage,
+                      pageSize: cubit.length,
+                      onPageChanged: cubit.setPage,
+                      onPageSizeChanged: cubit.setPageSize,
+                    ),
+                  ],
+                );
+              },
+            ),
     );
   }
 

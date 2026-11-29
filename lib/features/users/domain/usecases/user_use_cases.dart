@@ -1,10 +1,12 @@
+import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/users/domain/entities/user.dart';
 import 'package:clean_bloc/features/users/domain/repositories/user_repository.dart';
 
 class LoadUsers {
   const LoadUsers(this._repository);
   final UserRepository _repository;
-  Future<List<User>> call() => _repository.list();
+  Future<PaginatedResult<User>> call({int length = 10, int page = 1}) =>
+      _repository.list(length: length, page: page);
 }
 
 class CreateUser {

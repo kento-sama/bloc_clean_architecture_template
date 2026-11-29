@@ -1,4 +1,5 @@
 import 'package:clean_bloc/features/roles/data/datasources/role_remote_data_source.dart';
+import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/roles/domain/entities/role.dart';
 import 'package:clean_bloc/features/roles/domain/repositories/role_repository.dart';
 
@@ -6,7 +7,8 @@ class RoleRepositoryImpl implements RoleRepository {
   const RoleRepositoryImpl(this._remote);
   final RoleRemoteDataSource _remote;
   @override
-  Future<List<Role>> list() => _remote.list();
+  Future<PaginatedResult<Role>> list({int length = 10, int page = 1}) =>
+      _remote.list(length: length, page: page);
   @override
   Future<void> create(Map<String, Object?> values) => _remote.create(values);
   @override

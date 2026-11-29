@@ -28,7 +28,7 @@ class _UserRolesPageState extends State<UserRolesPage> {
   Widget build(BuildContext context) {
     final currentUser = context.watch<AuthCubit>().state.value;
     if (currentUser?.canAccess(userAssignRolesPermission) != true ||
-        currentUser?.canAccess(roleViewPermission) != true) {
+        currentUser?.canAccess(rolelistPermission) != true) {
       return Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(fallback: userPath),
@@ -55,13 +55,13 @@ class _UserRolesPageState extends State<UserRolesPage> {
             )
           : Builder(
               builder: (_) {
-                final items = roles.value ?? const [];
+                final page = roles.value;
                 // Retain assignments that are no longer in the available role list
                 // so they can still be removed.
-                final names = {
-                  ...items.map((role) => role.name),
-                  ..._selected,
-                }.toList()..sort();
+                final catalog =
+                    page?.items.map((role) => role.name).toList() ??
+                    const <String>[];
+                final names = {...catalog, ..._selected}.toList()..sort();
                 return Column(
                   children: [
                     const Padding(

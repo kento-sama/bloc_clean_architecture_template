@@ -1,24 +1,44 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:__package__/core/presentation/bloc_states.dart';
+import 'package:__package__/core/domain/entities/paginated_result.dart';
 import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
 import 'package:__package__/features/__snake__/domain/repositories/__singular___repository.dart';
 import 'package:__package__/features/__snake__/domain/usecases/__singular___use_cases.dart';
 
-class __pascal__Cubit extends Cubit<LoadState<List<__pascal__Entity>>> {
-  __pascal__Cubit(this._repository)
-      : super(const LoadState.loading()) {
+class __pascal__Cubit
+    extends Cubit<LoadState<PaginatedResult<__pascal__Entity>>> {
+  __pascal__Cubit(this._repository) : super(const LoadState.loading()) {
     load();
   }
 
   final __pascal__Repository _repository;
+  int page = 1;
+  int length = 10;
 
   Future<void> load() async {
     emit(const LoadState.loading());
     try {
-      emit(LoadState.success(await Load__pascal__(_repository)()));
+      emit(
+        LoadState.success(
+          await Load__pascal__(_repository)(length: length, page: page),
+        ),
+      );
     } catch (error) {
       emit(LoadState.failure(error));
     }
+  }
+
+  Future<void> setPageSize(int value) async {
+    if (length == value) return;
+    length = value;
+    page = 1;
+    await load();
+  }
+
+  Future<void> setPage(int value) async {
+    if (page == value) return;
+    page = value;
+    await load();
   }
 
   Future<void> create(String name) async {

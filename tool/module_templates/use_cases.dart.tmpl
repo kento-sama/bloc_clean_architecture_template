@@ -1,10 +1,14 @@
+import 'package:__package__/core/domain/entities/paginated_result.dart';
 import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
 import 'package:__package__/features/__snake__/domain/repositories/__singular___repository.dart';
 
 class Load__pascal__ {
   const Load__pascal__(this._repository);
   final __pascal__Repository _repository;
-  Future<List<__pascal__Entity>> call() => _repository.list();
+  Future<PaginatedResult<__pascal__Entity>> call({
+    int length = 10,
+    int page = 1,
+  }) => _repository.list(length: length, page: page);
 }
 
 class Create__pascal__ {

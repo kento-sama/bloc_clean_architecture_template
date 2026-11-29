@@ -7,7 +7,7 @@ import 'package:clean_bloc/features/permissions/presentation/screens/permission_
 const permissionFeature = AppFeature(
   title: permissionTitle,
   path: permissionPath,
-  viewPermission: permissionViewPermission,
+  listPermission: permissionlistPermission,
   icon: Icons.key_outlined,
   pageBuilder: _buildPermissionPage,
 );

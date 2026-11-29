@@ -1,10 +1,12 @@
+import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/roles/domain/entities/role.dart';
 import 'package:clean_bloc/features/roles/domain/repositories/role_repository.dart';
 
 class LoadRoles {
   const LoadRoles(this._repository);
   final RoleRepository _repository;
-  Future<List<Role>> call() => _repository.list();
+  Future<PaginatedResult<Role>> call({int length = 10, int page = 1}) =>
+      _repository.list(length: length, page: page);
 }
 
 class CreateRole {

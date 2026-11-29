@@ -1,4 +1,5 @@
 import 'package:__package__/features/__snake__/data/datasources/__singular___remote_data_source.dart';
+import 'package:__package__/core/domain/entities/paginated_result.dart';
 import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
 import 'package:__package__/features/__snake__/domain/repositories/__singular___repository.dart';
 
@@ -7,7 +8,10 @@ class __pascal__RepositoryImpl implements __pascal__Repository {
   final __pascal__RemoteDataSource _remote;
 
   @override
-  Future<List<__pascal__Entity>> list() => _remote.list();
+  Future<PaginatedResult<__pascal__Entity>> list({
+    int length = 10,
+    int page = 1,
+  }) => _remote.list(length: length, page: page);
 
   @override
   Future<void> create(String name) => _remote.create(name);

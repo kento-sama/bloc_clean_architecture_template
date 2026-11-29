@@ -28,7 +28,7 @@ class _RolePermissionsPageState extends State<RolePermissionsPage> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthCubit>().state.value;
     if (user?.canAccess(roleAssignPermissionsPermission) != true ||
-        user?.canAccess(permissionViewPermission) != true) {
+        user?.canAccess(permissionlistPermission) != true) {
       return Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(fallback: rolePath),
@@ -55,13 +55,13 @@ class _RolePermissionsPageState extends State<RolePermissionsPage> {
             )
           : Builder(
               builder: (_) {
-                final items = permissions.value ?? const [];
+                final page = permissions.value;
                 // Include already-assigned names even if they are absent from the
                 // latest permission catalog, so they can still be revoked.
-                final names = {
-                  ...items.map((permission) => permission.name),
-                  ..._selected,
-                }.toList()..sort();
+                final catalog =
+                    page?.items.map((permission) => permission.name).toList() ??
+                    const <String>[];
+                final names = {...catalog, ..._selected}.toList()..sort();
                 return Column(
                   children: [
                     const Padding(

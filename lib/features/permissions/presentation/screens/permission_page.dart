@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:clean_bloc/core/presentation/app_back_button.dart';
 import 'package:clean_bloc/core/presentation/error_message.dart';
 import 'package:clean_bloc/core/presentation/responsive_layout.dart';
+import 'package:clean_bloc/core/presentation/pagination_bar.dart';
 import 'package:clean_bloc/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:clean_bloc/features/permissions/domain/entities/permission.dart';
 import 'package:clean_bloc/features/permissions/presentation/cubits/permission_cubit.dart';
@@ -28,54 +29,89 @@ class PermissionPage extends StatelessWidget {
               message: errorMessage(state.error!),
               onRetry: () => context.read<PermissionCubit>().load(),
             )
-          : (state.value ?? []).isEmpty
-          ? const Center(child: Text('No permissions yet.'))
-          : ResponsiveLayout(
-              mobileBuilder: (_) => ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: state.value!.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, index) {
-                  final permission = state.value![index];
-                  return Card(
-                    child: ListTile(
-                      title: Text(permission.name),
-                      subtitle: permission.guardName.isEmpty
-                          ? null
-                          : Text(permission.guardName),
-                      trailing: _actions(context, user, permission),
-                    ),
-                  );
-                },
-              ),
-              wideBuilder: (_) => SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: DataTable(
-                  columns: const [
-                    DataColumn(label: Text('Name')),
-                    DataColumn(label: Text('Guard')),
-                    DataColumn(label: Text('Actions')),
-                  ],
-                  rows: [
-                    for (final permission in state.value!)
-                      DataRow(
-                        cells: [
-                          DataCell(Text(permission.name)),
-                          DataCell(Text(permission.guardName)),
-                          DataCell(_actions(context, user, permission)),
+          : Builder(
+              builder: (context) {
+                final page = state.value!;
+                final cubit = context.read<PermissionCubit>();
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          if (user?.canAccess(permissionCreatePermission) ==
+                              true)
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  context.go('$permissionPath/create'),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Create'),
+                            ),
                         ],
                       ),
+                    ),
+                    Expanded(
+                      child: page.items.isEmpty
+                          ? const Center(child: Text('No permissions yet.'))
+                          : ResponsiveLayout(
+                              mobileBuilder: (_) => ListView.separated(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: page.items.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (_, index) {
+                                  final permission = page.items[index];
+                                  return Card(
+                                    child: ListTile(
+                                      title: Text(permission.name),
+                                      subtitle: permission.guardName.isEmpty
+                                          ? null
+                                          : Text(permission.guardName),
+                                      trailing: _actions(
+                                        context,
+                                        user,
+                                        permission,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              wideBuilder: (_) => SingleChildScrollView(
+                                padding: const EdgeInsets.all(24),
+                                child: DataTable(
+                                  columns: const [
+                                    DataColumn(label: Text('Name')),
+                                    DataColumn(label: Text('Guard')),
+                                    DataColumn(label: Text('Actions')),
+                                  ],
+                                  rows: [
+                                    for (final permission in page.items)
+                                      DataRow(
+                                        cells: [
+                                          DataCell(Text(permission.name)),
+                                          DataCell(Text(permission.guardName)),
+                                          DataCell(
+                                            _actions(context, user, permission),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ),
+                    PaginationBar(
+                      currentPage: page.currentPage,
+                      lastPage: page.lastPage,
+                      pageSize: cubit.length,
+                      onPageChanged: cubit.setPage,
+                      onPageSizeChanged: cubit.setPageSize,
+                    ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-      floatingActionButton: user?.canAccess(permissionCreatePermission) == true
-          ? FloatingActionButton.extended(
-              onPressed: () => context.go('$permissionPath/create'),
-              icon: const Icon(Icons.add),
-              label: const Text('Create'),
-            )
-          : null,
     );
   }
 

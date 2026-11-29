@@ -5,14 +5,14 @@ class AppFeature {
   const AppFeature({
     required this.title,
     required this.path,
-    required this.viewPermission,
+    required this.listPermission,
     required this.icon,
     required this.pageBuilder,
   });
 
   final String title;
   final String path;
-  final String viewPermission;
+  final String listPermission;
   final IconData icon;
   final Widget Function() pageBuilder;
 }

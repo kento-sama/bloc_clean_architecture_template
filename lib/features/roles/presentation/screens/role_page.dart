@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:clean_bloc/core/presentation/app_back_button.dart';
 import 'package:clean_bloc/core/presentation/error_message.dart';
 import 'package:clean_bloc/core/presentation/responsive_layout.dart';
+import 'package:clean_bloc/core/presentation/pagination_bar.dart';
 import 'package:clean_bloc/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:clean_bloc/features/permissions/permission_config.dart';
 import 'package:clean_bloc/features/roles/domain/entities/role.dart';
@@ -30,54 +31,85 @@ class RolePage extends StatelessWidget {
               message: errorMessage(state.error!),
               onRetry: () => context.read<RoleCubit>().load(),
             )
-          : (state.value ?? []).isEmpty
-          ? const Center(child: Text('No roles yet.'))
-          : ResponsiveLayout(
-              mobileBuilder: (_) => ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: state.value!.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, index) {
-                  final role = state.value![index];
-                  return Card(
-                    child: ListTile(
-                      title: Text(role.name),
-                      subtitle: role.permissions.isEmpty
-                          ? null
-                          : Text(role.permissions.join(', ')),
-                      trailing: _actions(context, user, role),
-                    ),
-                  );
-                },
-              ),
-              wideBuilder: (_) => SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: DataTable(
-                  columns: const [
-                    DataColumn(label: Text('Role')),
-                    DataColumn(label: Text('Permissions')),
-                    DataColumn(label: Text('Actions')),
-                  ],
-                  rows: [
-                    for (final role in state.value!)
-                      DataRow(
-                        cells: [
-                          DataCell(Text(role.name)),
-                          DataCell(Text(role.permissions.join(', '))),
-                          DataCell(_actions(context, user, role)),
+          : Builder(
+              builder: (context) {
+                final page = state.value!;
+                final cubit = context.read<RoleCubit>();
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          if (user?.canAccess(roleCreatePermission) == true)
+                            FilledButton.icon(
+                              onPressed: () => context.go('$rolePath/create'),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Create'),
+                            ),
                         ],
                       ),
+                    ),
+                    Expanded(
+                      child: page.items.isEmpty
+                          ? const Center(child: Text('No roles yet.'))
+                          : ResponsiveLayout(
+                              mobileBuilder: (_) => ListView.separated(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: page.items.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (_, index) {
+                                  final role = page.items[index];
+                                  return Card(
+                                    child: ListTile(
+                                      title: Text(role.name),
+                                      subtitle: role.permissions.isEmpty
+                                          ? null
+                                          : Text(role.permissions.join(', ')),
+                                      trailing: _actions(context, user, role),
+                                    ),
+                                  );
+                                },
+                              ),
+                              wideBuilder: (_) => SingleChildScrollView(
+                                padding: const EdgeInsets.all(24),
+                                child: DataTable(
+                                  columns: const [
+                                    DataColumn(label: Text('Role')),
+                                    DataColumn(label: Text('Permissions')),
+                                    DataColumn(label: Text('Actions')),
+                                  ],
+                                  rows: [
+                                    for (final role in page.items)
+                                      DataRow(
+                                        cells: [
+                                          DataCell(Text(role.name)),
+                                          DataCell(
+                                            Text(role.permissions.join(', ')),
+                                          ),
+                                          DataCell(
+                                            _actions(context, user, role),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ),
+                    PaginationBar(
+                      currentPage: page.currentPage,
+                      lastPage: page.lastPage,
+                      pageSize: cubit.length,
+                      onPageChanged: cubit.setPage,
+                      onPageSizeChanged: cubit.setPageSize,
+                    ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-      floatingActionButton: user?.canAccess(roleCreatePermission) == true
-          ? FloatingActionButton.extended(
-              onPressed: () => context.go('$rolePath/create'),
-              icon: const Icon(Icons.add),
-              label: const Text('Create'),
-            )
-          : null,
     );
   }
 
@@ -85,7 +117,7 @@ class RolePage extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       if (user?.canAccess(roleAssignPermissionsPermission) == true &&
-          user?.canAccess(permissionViewPermission) == true)
+          user?.canAccess(permissionlistPermission) == true)
         IconButton(
           tooltip: 'Manage role permissions',
           icon: const Icon(Icons.admin_panel_settings),

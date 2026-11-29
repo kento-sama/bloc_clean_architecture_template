@@ -1,7 +1,8 @@
+import 'package:__package__/core/domain/entities/paginated_result.dart';
 import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
 
 abstract interface class __pascal__Repository {
-  Future<List<__pascal__Entity>> list();
+  Future<PaginatedResult<__pascal__Entity>> list({int length = 10, int page = 1});
   Future<void> create(String name);
   Future<void> update(String id, String name);
   Future<void> delete(String id);

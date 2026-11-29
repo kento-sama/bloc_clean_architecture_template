@@ -28,7 +28,7 @@ class _UserPermissionsPageState extends State<UserPermissionsPage> {
   Widget build(BuildContext context) {
     final currentUser = context.watch<AuthCubit>().state.value;
     if (currentUser?.canAccess(userAssignPermissionsPermission) != true ||
-        currentUser?.canAccess(permissionViewPermission) != true) {
+        currentUser?.canAccess(permissionlistPermission) != true) {
       return Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(fallback: userPath),
@@ -55,13 +55,13 @@ class _UserPermissionsPageState extends State<UserPermissionsPage> {
             )
           : Builder(
               builder: (_) {
-                final items = permissions.value ?? const [];
+                final page = permissions.value;
                 // Keep existing assignments visible even if the catalog has changed,
                 // allowing an administrator to remove stale grants.
-                final names = {
-                  ...items.map((permission) => permission.name),
-                  ..._selected,
-                }.toList()..sort();
+                final catalog =
+                    page?.items.map((permission) => permission.name).toList() ??
+                    const <String>[];
+                final names = {...catalog, ..._selected}.toList()..sort();
                 return Column(
                   children: [
                     const Padding(

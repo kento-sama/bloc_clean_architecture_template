@@ -1,22 +1,39 @@
 import 'package:dio/dio.dart';
 import 'package:clean_bloc/core/config/api_endpoints.dart';
+import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/permissions/data/models/permission_model.dart';
+import 'package:clean_bloc/features/permissions/domain/entities/permission.dart';
 
 /// Translates permission operations to the Laravel REST endpoints.
 class PermissionRemoteDataSource {
   const PermissionRemoteDataSource(this._dio);
   final Dio _dio;
 
-  Future<List<PermissionModel>> list() async {
-    final response = await _dio.get<Object?>(ApiEndpoints.permissions);
-    final payload = _unwrap(response.data);
+  Future<PaginatedResult<Permission>> list({
+    int length = 10,
+    int page = 1,
+  }) async {
+    final response = await _dio.get<Object?>(
+      ApiEndpoints.permissions,
+      queryParameters: {'length': length, 'page': page},
+    );
+    final body = response.data;
+    final payload = _unwrap(body);
     if (payload is! List) {
       throw const FormatException(
-        'The permissions API returned an invalid list.',
+        'The permissions API returned an invalid page.',
       );
     }
-    // Validate each record before converting the API list into domain objects.
-    return payload.map(_asMap).map(PermissionModel.fromJson).toList();
+    final items = payload.map(_asMap).map(PermissionModel.fromJson).toList();
+    final meta = body is Map && body['meta'] is Map
+        ? Map<String, Object?>.from(body['meta'] as Map)
+        : const <String, Object?>{};
+    return PaginatedResult<Permission>(
+      items: items,
+      currentPage: _intFrom(meta['current_page'], page),
+      lastPage: _intFrom(meta['last_page'], 1),
+      total: _intFrom(meta['total'], items.length),
+    );
   }
 
   Future<void> create(Map<String, Object?> values) async {
@@ -33,6 +50,9 @@ class PermissionRemoteDataSource {
 
   Object? _unwrap(Object? value) =>
       value is Map && value.containsKey('data') ? value['data'] : value;
+
+  int _intFrom(Object? value, int fallback) =>
+      value is int ? value : int.tryParse(value?.toString() ?? '') ?? fallback;
 
   Map<String, Object?> _asMap(Object? value) {
     if (value is Map) return Map<String, Object?>.from(value);

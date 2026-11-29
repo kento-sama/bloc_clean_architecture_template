@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:clean_bloc/core/presentation/app_back_button.dart';
 import 'package:clean_bloc/core/presentation/error_message.dart';
 import 'package:clean_bloc/core/presentation/responsive_layout.dart';
+import 'package:clean_bloc/core/presentation/pagination_bar.dart';
 import 'package:clean_bloc/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:clean_bloc/features/permissions/permission_config.dart';
 import 'package:clean_bloc/features/roles/role_config.dart';
@@ -32,58 +33,96 @@ class UserPage extends StatelessWidget {
               message: errorMessage(state.error!),
               onRetry: () => context.read<UserCubit>().load(),
             )
-          : (state.value ?? []).isEmpty
-          ? const Center(child: Text('No users yet.'))
-          : ResponsiveLayout(
-              mobileBuilder: (context) => ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: state.value!.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final user = state.value![index];
-                  return Card(
-                    child: ListTile(
-                      title: Text(user.name),
-                      subtitle: Text(
-                        user.roles.isEmpty
-                            ? user.email
-                            : '${user.email} · ${user.roles.join(', ')}',
-                      ),
-                      trailing: _actions(context, currentUser, user),
-                    ),
-                  );
-                },
-              ),
-              wideBuilder: (context) => SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: DataTable(
-                  columns: const [
-                    DataColumn(label: Text('Name')),
-                    DataColumn(label: Text('Email')),
-                    DataColumn(label: Text('Roles')),
-                    DataColumn(label: Text('Actions')),
-                  ],
-                  rows: [
-                    for (final user in state.value!)
-                      DataRow(
-                        cells: [
-                          DataCell(Text(user.name)),
-                          DataCell(Text(user.email)),
-                          DataCell(Text(user.roles.join(', '))),
-                          DataCell(_actions(context, currentUser, user)),
+          : Builder(
+              builder: (context) {
+                final page = state.value!;
+                final cubit = context.read<UserCubit>();
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          if (currentUser?.canAccess(userCreatePermission) ==
+                              true)
+                            FilledButton.icon(
+                              onPressed: () => context.go('$userPath/create'),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Create'),
+                            ),
                         ],
                       ),
+                    ),
+                    Expanded(
+                      child: page.items.isEmpty
+                          ? const Center(child: Text('No users yet.'))
+                          : ResponsiveLayout(
+                              mobileBuilder: (context) => ListView.separated(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: page.items.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (context, index) {
+                                  final user = page.items[index];
+                                  return Card(
+                                    child: ListTile(
+                                      title: Text(user.name),
+                                      subtitle: Text(
+                                        user.roles.isEmpty
+                                            ? user.email
+                                            : '${user.email} · ${user.roles.join(', ')}',
+                                      ),
+                                      trailing: _actions(
+                                        context,
+                                        currentUser,
+                                        user,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              wideBuilder: (context) => SingleChildScrollView(
+                                padding: const EdgeInsets.all(24),
+                                child: DataTable(
+                                  columns: const [
+                                    DataColumn(label: Text('Name')),
+                                    DataColumn(label: Text('Email')),
+                                    DataColumn(label: Text('Roles')),
+                                    DataColumn(label: Text('Actions')),
+                                  ],
+                                  rows: [
+                                    for (final user in page.items)
+                                      DataRow(
+                                        cells: [
+                                          DataCell(Text(user.name)),
+                                          DataCell(Text(user.email)),
+                                          DataCell(Text(user.roles.join(', '))),
+                                          DataCell(
+                                            _actions(
+                                              context,
+                                              currentUser,
+                                              user,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ),
+                    PaginationBar(
+                      currentPage: page.currentPage,
+                      lastPage: page.lastPage,
+                      pageSize: cubit.length,
+                      onPageChanged: cubit.setPage,
+                      onPageSizeChanged: cubit.setPageSize,
+                    ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-      floatingActionButton: currentUser?.canAccess(userCreatePermission) == true
-          ? FloatingActionButton.extended(
-              onPressed: () => context.go('$userPath/create'),
-              icon: const Icon(Icons.add),
-              label: const Text('Create'),
-            )
-          : null,
     );
   }
 
@@ -91,7 +130,7 @@ class UserPage extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       if (currentUser?.canAccess(userAssignRolesPermission) == true &&
-          currentUser?.canAccess(roleViewPermission) == true)
+          currentUser?.canAccess(rolelistPermission) == true)
         IconButton(
           tooltip: 'Assign roles',
           icon: const Icon(Icons.manage_accounts_outlined),
@@ -100,7 +139,7 @@ class UserPage extends StatelessWidget {
           ),
         ),
       if (currentUser?.canAccess(userAssignPermissionsPermission) == true &&
-          currentUser?.canAccess(permissionViewPermission) == true)
+          currentUser?.canAccess(permissionlistPermission) == true)
         IconButton(
           tooltip: 'Manage direct permissions',
           icon: const Icon(Icons.key_outlined),

@@ -1,19 +1,27 @@
 import 'package:dio/dio.dart';
+import 'package:__package__/core/domain/entities/paginated_result.dart';
 import 'package:__package__/features/__snake__/__singular___config.dart';
 import 'package:__package__/features/__snake__/data/models/__singular___model.dart';
+import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
 
 class __pascal__RemoteDataSource {
   const __pascal__RemoteDataSource(this._dio);
   final Dio _dio;
 
-  Future<List<__pascal__Model>> list() async {
-    final response = await _dio.get<Object?>(__camel__Path);
+  Future<PaginatedResult<__pascal__Entity>> list({
+    int length = 10,
+    int page = 1,
+  }) async {
+    final response = await _dio.get<Object?>(
+      __camel__Path,
+      queryParameters: {'length': length, 'page': page},
+    );
     final body = response.data;
     final payload = body is Map && body.containsKey('data') ? body['data'] : body;
     if (payload is! List) {
-      throw const FormatException('The __snake__ API returned an invalid list.');
+      throw const FormatException('The __snake__ API returned an invalid page.');
     }
-    return payload.map((value) {
+    final items = payload.map((value) {
       if (value is! Map || value['id'] == null || value['name'] is! String) {
         throw const FormatException('The __snake__ API returned an invalid record.');
       }
@@ -21,7 +29,20 @@ class __pascal__RemoteDataSource {
         Map<String, Object?>.from(value),
       );
     }).toList();
+    final metaValue = body is Map ? body['meta'] : null;
+    final meta = metaValue is Map
+        ? Map<String, Object?>.from(metaValue)
+        : const <String, Object?>{};
+    return PaginatedResult<__pascal__Entity>(
+      items: items,
+      currentPage: _intFrom(meta['current_page'], page),
+      lastPage: _intFrom(meta['last_page'], 1),
+      total: _intFrom(meta['total'], items.length),
+    );
   }
+
+  int _intFrom(Object? value, int fallback) =>
+      value is int ? value : int.tryParse(value?.toString() ?? '') ?? fallback;
 
   Future<void> create(String name) async {
     await _dio.post<Object?>(__camel__Path, data: {'name': name});

@@ -42,7 +42,7 @@ createAppRouter(AuthCubit authCubit) {
                 path == feature.path || path.startsWith('${feature.path}/'),
           )
           .firstOrNull
-          ?.viewPermission;
+          ?.listPermission;
       if (requiredPermission != null && !user.canAccess(requiredPermission)) {
         return '/forbidden';
       }

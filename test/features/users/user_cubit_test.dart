@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:clean_bloc/core/presentation/bloc_states.dart';
+import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/users/domain/entities/user.dart';
 import 'package:clean_bloc/features/users/domain/repositories/user_repository.dart';
 import 'package:clean_bloc/features/users/presentation/cubits/user_cubit.dart';
@@ -11,7 +12,7 @@ void main() {
     await cubit.load();
 
     expect(cubit.state.status, LoadStatus.success);
-    expect(cubit.state.value, hasLength(1));
+    expect(cubit.state.value?.items, hasLength(1));
     await cubit.close();
   });
 
@@ -43,17 +44,22 @@ class _FakeUserRepository implements UserRepository {
   int createCalls = 0;
 
   @override
-  Future<List<User>> list() async {
+  Future<PaginatedResult<User>> list({int length = 10, int page = 1}) async {
     if (error != null) throw error!;
-    return const [
-      User(
-        id: '1',
-        name: 'Ada',
-        email: 'ada@example.com',
-        roles: [],
-        directPermissions: [],
-      ),
-    ];
+    return const PaginatedResult<User>(
+      items: [
+        User(
+          id: '1',
+          name: 'Ada',
+          email: 'ada@example.com',
+          roles: [],
+          directPermissions: [],
+        ),
+      ],
+      currentPage: 1,
+      lastPage: 1,
+      total: 1,
+    );
   }
 
   @override
