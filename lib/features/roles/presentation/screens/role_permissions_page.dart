@@ -28,7 +28,7 @@ class _RolePermissionsPageState extends State<RolePermissionsPage> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthCubit>().state.value;
     if (user?.canAccess(roleAssignPermissionsPermission) != true ||
-        user?.canAccess(permissionlistPermission) != true) {
+        user?.canAccess(permissionListPermission) != true) {
       return Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(fallback: rolePath),

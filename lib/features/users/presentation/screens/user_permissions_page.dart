@@ -28,7 +28,7 @@ class _UserPermissionsPageState extends State<UserPermissionsPage> {
   Widget build(BuildContext context) {
     final currentUser = context.watch<AuthCubit>().state.value;
     if (currentUser?.canAccess(userAssignPermissionsPermission) != true ||
-        currentUser?.canAccess(permissionlistPermission) != true) {
+        currentUser?.canAccess(permissionListPermission) != true) {
       return Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(fallback: userPath),

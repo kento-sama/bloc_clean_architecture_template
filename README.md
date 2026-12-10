@@ -183,7 +183,7 @@ GoRouter owns application routes. The app uses route redirects for:
 
 - Restoring the signed-in session
 - Redirecting unauthenticated users
-- Checking feature view permissions
+- Checking feature list permissions
 - Checking create and update permissions on form routes
 - Handling direct URL refreshes
 

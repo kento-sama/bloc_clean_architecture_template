@@ -130,7 +130,7 @@ class UserPage extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       if (currentUser?.canAccess(userAssignRolesPermission) == true &&
-          currentUser?.canAccess(rolelistPermission) == true)
+          currentUser?.canAccess(roleListPermission) == true)
         IconButton(
           tooltip: 'Assign roles',
           icon: const Icon(Icons.manage_accounts_outlined),
@@ -139,7 +139,7 @@ class UserPage extends StatelessWidget {
           ),
         ),
       if (currentUser?.canAccess(userAssignPermissionsPermission) == true &&
-          currentUser?.canAccess(permissionlistPermission) == true)
+          currentUser?.canAccess(permissionListPermission) == true)
         IconButton(
           tooltip: 'Manage direct permissions',
           icon: const Icon(Icons.key_outlined),

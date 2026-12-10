@@ -7,7 +7,7 @@ import 'package:clean_bloc/features/roles/role_config.dart';
 const roleFeature = AppFeature(
   title: roleTitle,
   path: rolePath,
-  listPermission: rolelistPermission,
+  listPermission: roleListPermission,
   icon: Icons.badge_outlined,
   pageBuilder: _buildRolePage,
 );

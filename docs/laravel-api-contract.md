@@ -191,9 +191,9 @@ not currently require a specific create/update response shape.
 
 | Resource | Collection | Record | Required permissions |
 | --- | --- | --- | --- |
-| Users | `/users` | `/users/{id}` | `users.view`, `users.create`, `users.update`, `users.delete` |
-| Roles | `/roles` | `/roles/{id}` | `roles.view`, `roles.create`, `roles.update`, `roles.delete` |
-| Permissions | `/permissions` | `/permissions/{id}` | `permissions.view`, `permissions.create`, `permissions.update`, `permissions.delete` |
+| Users | `/users` | `/users/{id}` | `users.list`, `users.view`, `users.create`, `users.update`, `users.delete` |
+| Roles | `/roles` | `/roles/{id}` | `roles.list`, `roles.view`, `roles.create`, `roles.update`, `roles.delete` |
+| Permissions | `/permissions` | `/permissions/{id}` | `permissions.list`, `permissions.view`, `permissions.create`, `permissions.update`, `permissions.delete` |
 
 Supported operations:
 
@@ -300,6 +300,7 @@ must apply authorization and validation independently of the Flutter UI.
 Seed these permission names for the three administration modules:
 
 ```text
+users.list
 users.view
 users.create
 users.update
@@ -307,12 +308,14 @@ users.delete
 users.assign_roles
 users.assign_permissions
 
+roles.list
 roles.view
 roles.create
 roles.update
 roles.delete
 roles.assign_permissions
 
+permissions.list
 permissions.view
 permissions.create
 permissions.update
@@ -327,7 +330,7 @@ assignment permissions only to administrators who should manage relationships.
 ```php
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users', [UserController::class, 'index'])
-        ->middleware('permission:users.view');
+        ->middleware('permission:users.list');
     Route::post('/users', [UserController::class, 'store'])
         ->middleware('permission:users.create');
     Route::put('/users/{user}', [UserController::class, 'update'])
@@ -336,7 +339,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:users.delete');
 
     Route::get('/roles', [RoleController::class, 'index'])
-        ->middleware('permission:roles.view');
+        ->middleware('permission:roles.list');
     Route::post('/roles', [RoleController::class, 'store'])
         ->middleware('permission:roles.create');
     Route::put('/roles/{role}', [RoleController::class, 'update'])
@@ -345,7 +348,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:roles.delete');
 
     Route::get('/permissions', [PermissionController::class, 'index'])
-        ->middleware('permission:permissions.view');
+        ->middleware('permission:permissions.list');
     Route::post('/permissions', [PermissionController::class, 'store'])
         ->middleware('permission:permissions.create');
     Route::put('/permissions/{permission}', [PermissionController::class, 'update'])

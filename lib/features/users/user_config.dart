@@ -1,7 +1,8 @@
 // Shared route metadata and authorization keys for user administration.
 const userTitle = 'Users';
 const userPath = '/users';
-const userlistPermission = 'users.view';
+const userListPermission = 'users.list';
+const userViewPermission = 'users.view';
 const userCreatePermission = 'users.create';
 const userUpdatePermission = 'users.update';
 const userDeletePermission = 'users.delete';

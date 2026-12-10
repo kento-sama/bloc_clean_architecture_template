@@ -117,7 +117,7 @@ class RolePage extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       if (user?.canAccess(roleAssignPermissionsPermission) == true &&
-          user?.canAccess(permissionlistPermission) == true)
+          user?.canAccess(permissionListPermission) == true)
         IconButton(
           tooltip: 'Manage role permissions',
           icon: const Icon(Icons.admin_panel_settings),

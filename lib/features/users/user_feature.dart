@@ -7,7 +7,7 @@ import 'package:clean_bloc/features/users/user_config.dart';
 const userFeature = AppFeature(
   title: userTitle,
   path: userPath,
-  listPermission: userlistPermission,
+  listPermission: userListPermission,
   icon: Icons.people_outline,
   pageBuilder: _buildUserPage,
 );
