@@ -14,5 +14,5 @@ class AppFeature {
   final String path;
   final String listPermission;
   final IconData icon;
-  final Widget Function() pageBuilder;
+  final Widget Function(BuildContext context) pageBuilder;
 }

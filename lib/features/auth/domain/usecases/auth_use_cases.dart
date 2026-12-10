@@ -29,10 +29,18 @@ class Signup {
   const Signup(this._repository);
   final AuthRepository _repository;
   Future<AuthUser> call({
-    required String name,
+    required String firstName,
+    required String lastName,
+    String? middleName,
     required String email,
     required String password,
-  }) => _repository.signup(name: name, email: email, password: password);
+  }) => _repository.signup(
+    firstName: firstName,
+    lastName: lastName,
+    middleName: middleName,
+    email: email,
+    password: password,
+  );
 }
 
 class Logout {
@@ -44,25 +52,22 @@ class Logout {
 class BeginTwoFactorSetup {
   const BeginTwoFactorSetup(this._repository);
   final AuthRepository _repository;
-  Future<TwoFactorSetup> call() => _repository.beginTwoFactorSetup();
+  Future<TwoFactorSetup> call({
+    required String method,
+    required String password,
+  }) => _repository.beginTwoFactorSetup(method: method, password: password);
 }
 
 class ConfirmTwoFactorSetup {
   const ConfirmTwoFactorSetup(this._repository);
   final AuthRepository _repository;
-  Future<void> call(String code) => _repository.confirmTwoFactorSetup(code);
+  Future<List<String>> call(String code) =>
+      _repository.confirmTwoFactorSetup(code);
 }
 
 class DisableTwoFactor {
   const DisableTwoFactor(this._repository);
   final AuthRepository _repository;
-  Future<void> call({required String password, required String code}) =>
-      _repository.disableTwoFactor(password: password, code: code);
-}
-
-class DeleteAccount {
-  const DeleteAccount(this._repository);
-  final AuthRepository _repository;
-  Future<void> call({required String password, String? code}) =>
-      _repository.deleteAccount(password: password, code: code);
+  Future<void> call({required String password}) =>
+      _repository.disableTwoFactor(password: password);
 }

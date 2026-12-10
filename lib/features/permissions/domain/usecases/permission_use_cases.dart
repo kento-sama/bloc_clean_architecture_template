@@ -1,12 +1,10 @@
-import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/permissions/domain/entities/permission.dart';
 import 'package:clean_bloc/features/permissions/domain/repositories/permission_repository.dart';
 
 class LoadPermissions {
   const LoadPermissions(this._repository);
   final PermissionRepository _repository;
-  Future<PaginatedResult<Permission>> call({int length = 10, int page = 1}) =>
-      _repository.list(length: length, page: page);
+  Future<List<Permission>> call() => _repository.list();
 }
 
 class CreatePermissionUseCase {

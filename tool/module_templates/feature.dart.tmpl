@@ -1,6 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:__package__/core/data/app_dependencies.dart';
 import 'package:__package__/core/presentation/app_feature.dart';
 import 'package:__package__/features/__snake__/__singular___config.dart';
+import 'package:__package__/features/__snake__/data/datasources/__singular___remote_data_source.dart';
+import 'package:__package__/features/__snake__/data/repositories/__singular___repository_impl.dart';
+import 'package:__package__/features/__snake__/domain/entities/__singular__.dart';
+import 'package:__package__/features/__snake__/presentation/cubits/__singular___cubit.dart';
+import 'package:__package__/features/__snake__/presentation/screens/__singular___form_page.dart';
 import 'package:__package__/features/__snake__/presentation/screens/__singular___page.dart';
 
 const __camel__Feature = AppFeature(
@@ -11,4 +18,25 @@ const __camel__Feature = AppFeature(
   pageBuilder: _buildPage,
 );
 
-Widget _buildPage() => const __pascal__Page();
+Widget _buildPage(BuildContext context) => BlocProvider(
+  create: (_) => _cubit(context),
+  child: const __pascal__Page(),
+);
+
+Widget build__pascal__FormPage(
+  BuildContext context,
+  __pascal__Entity? item,
+) => BlocProvider(
+  create: (_) => _cubit(context, loadOnCreate: false),
+  child: __pascal__FormPage(item: item),
+);
+
+__pascal__Cubit _cubit(
+  BuildContext context, {
+  bool loadOnCreate = true,
+}) => __pascal__Cubit(
+  __pascal__RepositoryImpl(
+    __pascal__RemoteDataSource(context.read<AppDependencies>().dio),
+  ),
+  loadOnCreate: loadOnCreate,
+);

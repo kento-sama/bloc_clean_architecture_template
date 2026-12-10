@@ -3,12 +3,29 @@ import 'dart:io';
 import 'module_name.dart';
 
 void main(List<String> arguments) {
-  final name = arguments.isNotEmpty
-      ? arguments.first
+  String? endpoint;
+  final positional = <String>[];
+  for (var index = 0; index < arguments.length; index++) {
+    final argument = arguments[index];
+    if (argument == '--endpoint') {
+      if (++index >= arguments.length) {
+        throw ArgumentError(
+          '--endpoint requires a path, for example /v1/watchlist-items.',
+        );
+      }
+      endpoint = arguments[index];
+    } else if (argument.startsWith('--endpoint=')) {
+      endpoint = argument.substring('--endpoint='.length);
+    } else {
+      positional.add(argument);
+    }
+  }
+  final name = positional.isNotEmpty
+      ? positional.first
       : (Platform.environment['MODULE_NAME'] ?? '');
   final root = File.fromUri(Platform.script).parent.parent;
   try {
-    scaffoldModule(root, name);
+    scaffoldModule(root, name, endpoint: endpoint);
     final targetPath =
         '${root.path}${Platform.pathSeparator}lib'
         '${Platform.pathSeparator}features${Platform.pathSeparator}$name';
@@ -23,14 +40,11 @@ void main(List<String> arguments) {
       exitCode = format.exitCode;
       return;
     }
-    final words = name.split('_');
-    final variableName =
-        '${words.first}${words.skip(1).map((word) => '${word[0].toUpperCase()}${word.substring(1)}').join()}';
     stdout.writeln(
       'Created module: lib${Platform.pathSeparator}features'
       '${Platform.pathSeparator}$name',
     );
-    _printNextSteps(name, variableName);
+    _printNextSteps(name);
   } on ArgumentError catch (error) {
     stderr.writeln(error.message);
     exitCode = 64;
@@ -43,7 +57,7 @@ void main(List<String> arguments) {
   }
 }
 
-void scaffoldModule(Directory root, String name) {
+void scaffoldModule(Directory root, String name, {String? endpoint}) {
   if (!RegExp(r'^[a-z][a-z0-9]*(?:_[a-z][a-z0-9]*)*$').hasMatch(name)) {
     throw ArgumentError(
       'Invalid module name "$name". Use lowercase snake_case, '
@@ -74,6 +88,7 @@ void scaffoldModule(Directory root, String name) {
       .join(' ');
   final pubspec = File('${root.path}${separator}pubspec.yaml');
   final packageName = _readPackageName(pubspec);
+  final endpointPath = _validateEndpoint(endpoint ?? '/v1/$name');
   final replacements = {
     '__snake__': name,
     '__singular__': singular,
@@ -81,6 +96,7 @@ void scaffoldModule(Directory root, String name) {
     '__pascal__': className,
     '__title__': title,
     '__package__': packageName,
+    '__endpoint__': endpointPath,
   };
   final templates = <String, String>{
     'config.dart.tmpl': '${singular}_config.dart',
@@ -181,57 +197,8 @@ void _registerGeneratedModule(
   String className,
   String variableName,
 ) {
-  _patchAppRoot(root, packageName, name, singular, className, variableName);
   _patchAppModules(root, packageName, name, singular, variableName);
   _patchAppRouter(root, packageName, name, singular, className, variableName);
-}
-
-void _patchAppRoot(
-  Directory root,
-  String packageName,
-  String name,
-  String singular,
-  String className,
-  String variableName,
-) {
-  final file = File(
-    '${root.path}${Platform.pathSeparator}lib${Platform.pathSeparator}app.dart',
-  );
-  var text = file.readAsStringSync();
-  final imports = [
-    "import 'package:$packageName/features/$name/presentation/cubits/${singular}_cubit.dart';",
-    "import 'package:$packageName/features/$name/data/datasources/${singular}_remote_data_source.dart';",
-    "import 'package:$packageName/features/$name/data/repositories/${singular}_repository_impl.dart';",
-  ].join('\n');
-  text = _insertAfterUnique(
-    text,
-    "import 'package:$packageName/features/permissions/presentation/cubits/permission_cubit.dart';",
-    '\n$imports',
-  );
-  text = _insertBeforeUnique(
-    text,
-    '  late final router = createAppRouter(authCubit);',
-    '  late final ${variableName}Cubit = ${className}Cubit(\n'
-        '    ${className}RepositoryImpl(\n'
-        '      ${className}RemoteDataSource(dependencies.dio),\n'
-        '    ),\n'
-        '  );\n',
-  );
-  text = text.replaceFirst(
-    '  late final router = createAppRouter(authCubit);',
-    '  late final router = createAppRouter(authCubit);',
-  );
-  text = text.replaceFirst(
-    '    permissionCubit.close();',
-    '    permissionCubit.close();\n'
-        '    ${variableName}Cubit.close();',
-  );
-  text = text.replaceFirst(
-    '        BlocProvider.value(value: permissionCubit),',
-    '        BlocProvider.value(value: permissionCubit),\n'
-        '        BlocProvider.value(value: ${variableName}Cubit),',
-  );
-  file.writeAsStringSync(text);
 }
 
 void _patchAppModules(
@@ -245,20 +212,20 @@ void _patchAppModules(
     '${root.path}${Platform.pathSeparator}lib${Platform.pathSeparator}app_modules.dart',
   );
   var text = file.readAsStringSync();
-  text = _insertAfterUnique(
-    text,
-    "import 'package:$packageName/features/users/user_feature.dart';",
-    "\nimport 'package:$packageName/features/$name/${singular}_feature.dart';",
-  );
-  text = text.replaceFirst(
-    'const appModules = <AppFeature>[userFeature, roleFeature, permissionFeature];',
-    'const appModules = <AppFeature>[\n'
-        '  userFeature,\n'
-        '  roleFeature,\n'
-        '  permissionFeature,\n'
-        '  ${variableName}Feature,\n'
-        '];',
-  );
+  final import =
+      "import 'package:$packageName/features/$name/${singular}_feature.dart';";
+  if (text.contains(import)) throw StateError('Feature is already registered.');
+  text = '$import\n$text';
+  const listEnd = '];';
+  if (!text.contains(listEnd)) {
+    throw StateError('Could not find appModules list in app_modules.dart.');
+  }
+  final listEndIndex = text.indexOf(listEnd);
+  final beforeListEnd = text.substring(0, listEndIndex);
+  final separator = beforeListEnd.trimRight().endsWith(',') ? '\n' : ',\n';
+  text =
+      '$beforeListEnd$separator  ${variableName}Feature,\n'
+      '${text.substring(listEndIndex)}';
   file.writeAsStringSync(text);
 }
 
@@ -279,8 +246,8 @@ void _patchAppRouter(
   var text = file.readAsStringSync();
   final imports = [
     "import 'package:$packageName/features/$name/domain/entities/$singular.dart';",
-    "import 'package:$packageName/features/$name/presentation/screens/${singular}_form_page.dart';",
     "import 'package:$packageName/features/$name/${singular}_config.dart';",
+    "import 'package:$packageName/features/$name/${singular}_feature.dart';",
   ].join('\n');
   text = _insertAfterUnique(
     text,
@@ -291,25 +258,26 @@ void _patchAppRouter(
       '''
       GoRoute(
         path: '\$${variableName}Path/create',
-        redirect: (_, _) =>
-            authCubit.state.value?.canAccess(${variableName}CreatePermission) == true
-            ? null
-            : '/forbidden',
-        builder: (_, _) => const ${className}FormPage(),
+        redirect: (_, _) {
+          if (authCubit.state.isLoading) return null;
+          return authCubit.state.value?.canAccess(${variableName}CreatePermission) == true
+              ? null
+              : '/forbidden';
+        },
+        builder: (context, _) =>
+            build${className}FormPage(context, null),
       ),
       GoRoute(
         path: '\$${variableName}Path/:id/edit',
         redirect: (_, state) {
+          if (authCubit.state.isLoading) return null;
           if (state.extra is! ${className}Entity) return ${variableName}Path;
           return authCubit.state.value?.canAccess(${variableName}UpdatePermission) == true
               ? null
               : '/forbidden';
         },
-        builder: (_, state) => ${className}FormPage(
-          item: state.extra is ${className}Entity
-              ? state.extra as ${className}Entity
-              : null,
-        ),
+        builder: (context, state) =>
+            build${className}FormPage(context, state.extra as ${className}Entity),
       ),''';
   text = text.replaceFirst(
     "      GoRoute(path: '/forbidden'",
@@ -317,6 +285,18 @@ void _patchAppRouter(
         "      GoRoute(path: '/forbidden'",
   );
   file.writeAsStringSync(text);
+}
+
+String _validateEndpoint(String value) {
+  final endpoint = value.trim();
+  if (!RegExp(r'^/[A-Za-z0-9/_{}-]+$').hasMatch(endpoint)) {
+    throw ArgumentError(
+      'Invalid API endpoint "$value". Use an absolute path such as /v1/items.',
+    );
+  }
+  return endpoint.endsWith('/') && endpoint.length > 1
+      ? endpoint.substring(0, endpoint.length - 1)
+      : endpoint;
 }
 
 String _insertAfterUnique(String text, String anchor, String insertion) {
@@ -328,45 +308,23 @@ String _insertAfterUnique(String text, String anchor, String insertion) {
   return text.replaceFirst(anchor, '$anchor$insertion');
 }
 
-String _insertBeforeUnique(String text, String anchor, String insertion) {
-  if (!text.contains(anchor)) {
-    throw StateError(
-      'Could not update generated module. Missing anchor: $anchor',
-    );
-  }
-  return text.replaceFirst(anchor, '$insertion$anchor');
-}
-
-void _printNextSteps(String moduleName, String variableName) {
+void _printNextSteps(String moduleName) {
+  final singular = singularSnakeCase(moduleName);
   stdout.writeln('');
   stdout.writeln('Next steps to make your module operational:');
   stdout.writeln('');
-  stdout.writeln('1. Register the feature:');
-  stdout.writeln('   • Open lib/app_modules.dart');
+  stdout.writeln('1. Feature and create/edit routes were registered.');
   stdout.writeln(
-    '   • Import: import \'package:\$PACKAGE/features/$moduleName/${moduleName}_feature.dart\';',
-  );
-  stdout.writeln('   • Add ${variableName}Feature to the appModules list');
-  stdout.writeln('');
-  stdout.writeln('2. Create Cubit and data sources (auto-registered):');
-  stdout.writeln('   • Open lib/app.dart');
-  stdout.writeln(
-    '   • Verify imports for ${variableName}Cubit, ${variableName}RemoteDataSource, and ${variableName}RepositoryImpl are added',
+    '   Review app_modules.dart and app_router.dart before release.',
   );
   stdout.writeln('');
-  stdout.writeln('3. Add routes (auto-registered):');
-  stdout.writeln('   • Open lib/core/routing/app_router.dart');
+  stdout.writeln('2. Customize for your API:');
   stdout.writeln(
-    '   • Verify imports and GoRoutes for create and edit paths are added',
+    '   • Edit lib/features/$moduleName/data/datasources/${singular}_remote_data_source.dart',
   );
-  stdout.writeln('');
-  stdout.writeln('4. Customize for your API:');
+  stdout.writeln('   • Confirm the configurable API endpoint and JSON shape');
   stdout.writeln(
-    '   • Edit lib/features/$moduleName/data/datasources/${moduleName}_remote_data_source.dart',
-  );
-  stdout.writeln('   • Update the API endpoints and response handling');
-  stdout.writeln(
-    '   • Edit lib/features/$moduleName/domain/entities/$moduleName.dart',
+    '   • Edit lib/features/$moduleName/domain/entities/$singular.dart',
   );
   stdout.writeln('   • Add your entity fields');
   stdout.writeln(

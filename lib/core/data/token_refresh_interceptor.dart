@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:clean_bloc/core/config/api_endpoints.dart';
+import 'package:clean_bloc/core/data/api_response.dart';
 import 'package:clean_bloc/core/data/token_storage.dart';
 
 class TokenRefreshInterceptor extends Interceptor {
@@ -130,19 +131,12 @@ class TokenRefreshInterceptor extends Interceptor {
       ApiEndpoints.authRefresh,
       data: {ApiEndpoints.refreshTokenField: refreshToken},
     );
-    final data = _responseData(response.data);
-    final accessToken = data['access_token'];
-    final rotatedRefreshToken = data['refresh_token'];
-    // The API rotates both tokens, so reject incomplete responses before
-    // writing anything to secure storage.
-    if (accessToken is! String ||
-        accessToken.isEmpty ||
-        rotatedRefreshToken is! String ||
-        rotatedRefreshToken.isEmpty) {
-      throw const FormatException(
-        'The refresh API must return non-empty access_token and refresh_token values.',
-      );
-    }
+    final data = ApiResponse.object(response.data);
+    final accessToken = ApiResponse.requiredString(data, 'access_token');
+    final rotatedRefreshToken = ApiResponse.requiredString(
+      data,
+      'refresh_token',
+    );
 
     // Do not overwrite credentials if the user signed out or changed sessions
     // while the network request was in flight.
@@ -163,19 +157,6 @@ class TokenRefreshInterceptor extends Interceptor {
     return _dio.fetch<dynamic>(request);
   }
 
-  Map<String, Object?> _responseData(Object? response) {
-    if (response is! Map) {
-      throw const FormatException(
-        'The refresh API returned an invalid response.',
-      );
-    }
-    final payload = response['data'] ?? response;
-    if (payload is Map) return Map<String, Object?>.from(payload);
-    throw const FormatException(
-      'The refresh API returned an invalid response.',
-    );
-  }
-
   String? _bearerToken(Object? authorization) {
     if (authorization is! String || !authorization.startsWith('Bearer ')) {
       return null;
@@ -186,7 +167,8 @@ class TokenRefreshInterceptor extends Interceptor {
   bool _isAuthenticationEndpoint(String path) =>
       path.endsWith(ApiEndpoints.authLogin) ||
       path.endsWith(ApiEndpoints.authRegister) ||
-      path.endsWith(ApiEndpoints.authRefresh);
+      path.endsWith(ApiEndpoints.authRefresh) ||
+      path.endsWith(ApiEndpoints.authTwoFactorChallenge);
 
   bool _isRefreshAuthorizationFailure(DioException error) {
     final status = error.response?.statusCode;

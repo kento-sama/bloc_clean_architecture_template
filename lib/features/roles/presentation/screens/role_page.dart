@@ -4,12 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:clean_bloc/core/presentation/app_back_button.dart';
 import 'package:clean_bloc/core/presentation/error_message.dart';
 import 'package:clean_bloc/core/presentation/responsive_layout.dart';
-import 'package:clean_bloc/core/presentation/pagination_bar.dart';
 import 'package:clean_bloc/features/auth/presentation/cubits/auth_cubit.dart';
-import 'package:clean_bloc/features/permissions/permission_config.dart';
 import 'package:clean_bloc/features/roles/domain/entities/role.dart';
 import 'package:clean_bloc/features/roles/presentation/cubits/role_cubit.dart';
-import 'package:clean_bloc/features/roles/presentation/screens/role_permissions_page.dart';
 import 'package:clean_bloc/features/roles/role_config.dart';
 
 class RolePage extends StatelessWidget {
@@ -33,8 +30,7 @@ class RolePage extends StatelessWidget {
             )
           : Builder(
               builder: (context) {
-                final page = state.value!;
-                final cubit = context.read<RoleCubit>();
+                final roles = state.value!;
                 return Column(
                   children: [
                     Padding(
@@ -52,16 +48,16 @@ class RolePage extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: page.items.isEmpty
+                      child: roles.isEmpty
                           ? const Center(child: Text('No roles yet.'))
                           : ResponsiveLayout(
                               mobileBuilder: (_) => ListView.separated(
                                 padding: const EdgeInsets.all(16),
-                                itemCount: page.items.length,
+                                itemCount: roles.length,
                                 separatorBuilder: (_, _) =>
                                     const SizedBox(height: 8),
                                 itemBuilder: (_, index) {
-                                  final role = page.items[index];
+                                  final role = roles[index];
                                   return Card(
                                     child: ListTile(
                                       title: Text(role.name),
@@ -82,7 +78,7 @@ class RolePage extends StatelessWidget {
                                     DataColumn(label: Text('Actions')),
                                   ],
                                   rows: [
-                                    for (final role in page.items)
+                                    for (final role in roles)
                                       DataRow(
                                         cells: [
                                           DataCell(Text(role.name)),
@@ -99,13 +95,6 @@ class RolePage extends StatelessWidget {
                               ),
                             ),
                     ),
-                    PaginationBar(
-                      currentPage: page.currentPage,
-                      lastPage: page.lastPage,
-                      pageSize: cubit.length,
-                      onPageChanged: cubit.setPage,
-                      onPageSizeChanged: cubit.setPageSize,
-                    ),
                   ],
                 );
               },
@@ -116,15 +105,6 @@ class RolePage extends StatelessWidget {
   Widget _actions(BuildContext context, dynamic user, Role role) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (user?.canAccess(roleAssignPermissionsPermission) == true &&
-          user?.canAccess(permissionListPermission) == true)
-        IconButton(
-          tooltip: 'Manage role permissions',
-          icon: const Icon(Icons.admin_panel_settings),
-          onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => RolePermissionsPage(role: role)),
-          ),
-        ),
       if (user?.canAccess(roleUpdatePermission) == true)
         IconButton(
           tooltip: 'Edit role',

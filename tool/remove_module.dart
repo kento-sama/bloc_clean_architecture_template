@@ -93,6 +93,7 @@ void _unregisterGeneratedModule(Directory root, String separator, String name) {
     '        BlocProvider.value(value: ${variableName}Cubit),',
     '',
   );
+  appText = appText.replaceAll(RegExp(r'\r?\n{3,}'), '\n\n');
   appFile.writeAsStringSync(appText);
 
   final modulesFile = File(
@@ -100,7 +101,9 @@ void _unregisterGeneratedModule(Directory root, String separator, String name) {
   );
   var modulesText = modulesFile.readAsStringSync();
   modulesText = modulesText.replaceAll(
-    "import 'package:$packageName/features/$name/${singular}_feature.dart';",
+    RegExp(
+      "${RegExp.escape("import 'package:$packageName/features/$name/${singular}_feature.dart';")}\\r?\\n",
+    ),
     '',
   );
   modulesText = modulesText.replaceAll('  ${variableName}Feature,\n', '');
@@ -108,6 +111,8 @@ void _unregisterGeneratedModule(Directory root, String separator, String name) {
     'const appModules = <AppFeature>[${variableName}Feature];',
     'const appModules = <AppFeature>[];',
   );
+  modulesText = modulesText.replaceAll(RegExp(r',\s*\]'), ']');
+  modulesText = modulesText.replaceAll(RegExp(r'\r?\n{3,}'), '\n\n');
   modulesFile.writeAsStringSync(modulesText);
 
   final routerFile = File(
@@ -119,9 +124,14 @@ void _unregisterGeneratedModule(Directory root, String separator, String name) {
     "import 'package:$packageName/features/$name/domain/entities/$singular.dart';",
     "import 'package:$packageName/features/$name/presentation/screens/${singular}_form_page.dart';",
     "import 'package:$packageName/features/$name/${singular}_config.dart';",
+    "import 'package:$packageName/features/$name/${singular}_feature.dart';",
   ]) {
-    routerText = routerText.replaceAll(import, '');
+    routerText = routerText.replaceAll(
+      RegExp('${RegExp.escape(import)}\\r?\\n'),
+      '',
+    );
   }
+  routerText = routerText.replaceAll(RegExp(r'\r?\n{3,}'), '\n\n');
   final escapedVariableName = RegExp.escape(variableName);
   for (final suffix in ['create', ':id/edit']) {
     final routePattern = RegExp(
@@ -132,6 +142,7 @@ void _unregisterGeneratedModule(Directory root, String separator, String name) {
     );
     routerText = routerText.replaceAll(routePattern, '');
   }
+  routerText = routerText.replaceAll(RegExp(r'\r?\n{3,}'), '\n\n');
   routerFile.writeAsStringSync(routerText);
 }
 

@@ -110,7 +110,7 @@ class AccountPage extends StatelessWidget {
         subtitle: Text(
           user.twoFactorEnabled
               ? 'Two-factor authentication is active'
-              : 'Manage 2FA and account deletion',
+              : 'Manage two-factor authentication',
         ),
         trailing: const Icon(Icons.chevron_right),
         // push preserves the account page so the Back button naturally returns

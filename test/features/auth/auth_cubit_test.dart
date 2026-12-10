@@ -59,12 +59,14 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AuthUser> signup({
-    required String name,
+    required String firstName,
+    required String lastName,
+    String? middleName,
     required String email,
     required String password,
   }) async => AuthUser(
     id: '1',
-    name: name,
+    name: '$firstName $lastName',
     email: email,
     permissions: const {},
     roles: const {},
@@ -83,18 +85,20 @@ class _FakeAuthRepository implements AuthRepository {
   );
 
   @override
-  Future<TwoFactorSetup> beginTwoFactorSetup() async =>
-      const TwoFactorSetup(secret: 'SECRET', provisioningUri: 'otpauth://totp');
-
-  @override
-  Future<void> confirmTwoFactorSetup(String code) async {}
-
-  @override
-  Future<void> disableTwoFactor({
+  Future<TwoFactorSetup> beginTwoFactorSetup({
+    required String method,
     required String password,
-    required String code,
-  }) async {}
+  }) async => const TwoFactorSetup(
+    method: 'authenticator',
+    secret: 'SECRET',
+    provisioningUri: 'otpauth://totp',
+  );
 
   @override
-  Future<void> deleteAccount({required String password, String? code}) async {}
+  Future<List<String>> confirmTwoFactorSetup(String code) async => const [
+    'recovery-code',
+  ];
+
+  @override
+  Future<void> disableTwoFactor({required String password}) async {}
 }

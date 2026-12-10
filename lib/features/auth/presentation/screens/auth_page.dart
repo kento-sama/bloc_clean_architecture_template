@@ -20,17 +20,23 @@ class _AuthPageState extends State<AuthPage> {
   // Text controllers store form input; the AuthCubit owns application session
   // state and is reused by routing and all account-related screens.
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
+  final _firstName = TextEditingController();
+  final _middleName = TextEditingController();
+  final _lastName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _passwordConfirmation = TextEditingController();
   final _otp = TextEditingController();
   String? _challengeToken;
 
   @override
   void dispose() {
-    _name.dispose();
+    _firstName.dispose();
+    _middleName.dispose();
+    _lastName.dispose();
     _email.dispose();
     _password.dispose();
+    _passwordConfirmation.dispose();
     _otp.dispose();
     super.dispose();
   }
@@ -161,9 +167,26 @@ class _AuthPageState extends State<AuthPage> {
           ] else ...[
             if (widget.isSignup) ...[
               TextFormField(
-                controller: _name,
+                controller: _firstName,
                 decoration: const InputDecoration(
-                  labelText: 'Name',
+                  labelText: 'First name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _required,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _middleName,
+                decoration: const InputDecoration(
+                  labelText: 'Middle name (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _lastName,
+                decoration: const InputDecoration(
+                  labelText: 'Last name',
                   border: OutlineInputBorder(),
                 ),
                 validator: _required,
@@ -193,8 +216,28 @@ class _AuthPageState extends State<AuthPage> {
                 labelText: 'Password',
                 border: OutlineInputBorder(),
               ),
-              validator: _required,
+              validator: widget.isSignup ? _passwordValidator : _required,
             ),
+            if (widget.isSignup) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _passwordConfirmation,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm password',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Confirm your password';
+                  }
+                  if (value != _password.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+              ),
+            ],
             const SizedBox(height: 20),
           ],
           FilledButton(
@@ -242,6 +285,18 @@ class _AuthPageState extends State<AuthPage> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'This field is required' : null;
 
+  String? _passwordValidator(String? value) {
+    if (value == null || value.length < 12) {
+      return 'Use at least 12 characters';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(value) ||
+        !RegExp(r'[A-Z]').hasMatch(value) ||
+        !RegExp(r'[0-9]').hasMatch(value)) {
+      return 'Include upper- and lowercase letters and a number';
+    }
+    return null;
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final cubit = context.read<AuthCubit>();
@@ -250,7 +305,9 @@ class _AuthPageState extends State<AuthPage> {
         await cubit.completeTwoFactorLogin(_challengeToken!, _otp.text.trim());
       } else if (widget.isSignup) {
         await cubit.signup(
-          name: _name.text.trim(),
+          firstName: _firstName.text.trim(),
+          middleName: _middleName.text.trim(),
+          lastName: _lastName.text.trim(),
           email: _email.text.trim(),
           password: _password.text,
         );

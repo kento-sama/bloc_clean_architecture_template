@@ -9,16 +9,17 @@ abstract interface class AuthRepository {
   Future<AuthLoginResult> login(String email, String password);
   Future<AuthUser> completeTwoFactorLogin(String challengeToken, String code);
   Future<AuthUser> signup({
-    required String name,
+    required String firstName,
+    required String lastName,
+    String? middleName,
     required String email,
     required String password,
   });
   Future<void> logout();
-  Future<TwoFactorSetup> beginTwoFactorSetup();
-  Future<void> confirmTwoFactorSetup(String code);
-  Future<void> disableTwoFactor({
+  Future<TwoFactorSetup> beginTwoFactorSetup({
+    required String method,
     required String password,
-    required String code,
   });
-  Future<void> deleteAccount({required String password, String? code});
+  Future<List<String>> confirmTwoFactorSetup(String code);
+  Future<void> disableTwoFactor({required String password});
 }

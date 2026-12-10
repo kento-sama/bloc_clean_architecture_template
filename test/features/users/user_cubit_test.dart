@@ -25,14 +25,12 @@ void main() {
     await cubit.close();
   });
 
-  test('create reloads the list after the mutation', () async {
+  test('role replacement rejects an empty list', () async {
     final repository = _FakeUserRepository();
     final cubit = UserCubit(repository);
 
-    await cubit.create({'name': 'Ada', 'email': 'ada@example.com'});
+    await expectLater(cubit.updateRoles('1', const []), throwsArgumentError);
 
-    expect(repository.createCalls, 1);
-    expect(cubit.state.status, LoadStatus.success);
     await cubit.close();
   });
 }
@@ -41,7 +39,6 @@ class _FakeUserRepository implements UserRepository {
   _FakeUserRepository({this.error});
 
   final Object? error;
-  int createCalls = 0;
 
   @override
   Future<PaginatedResult<User>> list({int length = 10, int page = 1}) async {
@@ -50,10 +47,12 @@ class _FakeUserRepository implements UserRepository {
       items: [
         User(
           id: '1',
-          name: 'Ada',
+          firstName: 'Ada',
+          middleName: '',
+          lastName: 'Lovelace',
           email: 'ada@example.com',
           roles: [],
-          directPermissions: [],
+          status: 'active',
         ),
       ],
       currentPage: 1,
@@ -63,24 +62,10 @@ class _FakeUserRepository implements UserRepository {
   }
 
   @override
-  Future<void> create(Map<String, Object?> values) async {
-    createCalls++;
-  }
-
-  @override
   Future<void> update(String id, Map<String, Object?> values) async {}
 
   @override
-  Future<void> assignRoles(String id, List<String> roles) async {}
-
-  @override
-  Future<void> unassignRoles(String id, List<String> roles) async {}
-
-  @override
-  Future<void> grantPermissions(String id, List<String> permissions) async {}
-
-  @override
-  Future<void> revokePermissions(String id, List<String> permissions) async {}
+  Future<void> updateRoles(String id, List<String> roles) async {}
 
   @override
   Future<void> delete(String id) async {}

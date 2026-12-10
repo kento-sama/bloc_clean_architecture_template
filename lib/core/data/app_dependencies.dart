@@ -16,7 +16,7 @@ class AppDependencies {
         contentType: Headers.jsonContentType,
       ),
     );
-    final refreshDio = Dio(
+    refreshDio = Dio(
       BaseOptions(
         baseUrl: AppConfig.baseUrl,
         headers: const {'Accept': 'application/json'},
@@ -34,8 +34,10 @@ class AppDependencies {
 
   final TokenStorage tokenStorage;
   late final Dio dio;
+  late final Dio refreshDio;
 
   void dispose() {
     dio.close(force: true);
+    refreshDio.close(force: true);
   }
 }

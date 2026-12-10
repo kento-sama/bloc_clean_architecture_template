@@ -1,11 +1,8 @@
-import 'package:clean_bloc/core/domain/entities/paginated_result.dart';
 import 'package:clean_bloc/features/roles/domain/entities/role.dart';
 
 abstract interface class RoleRepository {
-  Future<PaginatedResult<Role>> list({int length = 10, int page = 1});
+  Future<List<Role>> list();
   Future<void> create(Map<String, Object?> values);
   Future<void> update(String id, Map<String, Object?> values);
-  Future<void> grantPermissions(String id, List<String> permissions);
-  Future<void> revokePermissions(String id, List<String> permissions);
   Future<void> delete(String id);
 }

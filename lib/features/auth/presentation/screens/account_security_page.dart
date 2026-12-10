@@ -104,7 +104,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                   padding: const EdgeInsets.all(12),
                   color: Colors.white,
                   child: QrImageView(
-                    data: _setup!.provisioningUri,
+                    data: _setup!.provisioningUri!,
                     size: 220,
                     gapless: true,
                     backgroundColor: Colors.white,
@@ -119,7 +119,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: SelectableText(_setup!.secret)),
+                  Expanded(child: SelectableText(_setup!.secret!)),
                   IconButton(
                     tooltip: 'Copy secret',
                     onPressed: _copySecret,
@@ -147,54 +147,60 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                 onPressed: _busy ? null : _confirmSetup,
                 child: const Text('Activate 2FA'),
               ),
+            ] else if (!enabled) ...[
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _enable('email'),
+                    child: const Text('Enable email codes'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _busy ? null : () => _enable('authenticator'),
+                    child: const Text('Set up authenticator'),
+                  ),
+                ],
+              ),
             ] else ...[
               const SizedBox(height: 16),
               OutlinedButton(
-                onPressed: _busy
-                    ? null
-                    : enabled
-                    ? _disable
-                    : _beginSetup,
-                child: Text(enabled ? 'Deactivate 2FA' : 'Set up 2FA'),
+                onPressed: _busy ? null : _disable,
+                child: const Text('Deactivate 2FA'),
               ),
             ],
           ],
         ),
       ),
     ),
-    const SizedBox(height: 20),
-    Card(
-      color: Theme.of(context).colorScheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Delete account',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Permanently delete this account and all data owned by it. '
-              'This action cannot be undone.',
-            ),
-            const SizedBox(height: 16),
-            FilledButton.tonal(
-              onPressed: _busy ? null : () => _deleteAccount(enabled),
-              child: const Text('Delete my account'),
-            ),
-          ],
-        ),
-      ),
-    ),
   ];
 
-  Future<void> _beginSetup() async {
+  Future<void> _enable(String method) async {
+    final password = await _passwordDialog(
+      title: method == 'email'
+          ? 'Enable email two-factor'
+          : 'Set up authenticator',
+      action: 'Continue',
+    );
+    if (password == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final setup = await context.read<AuthCubit>().beginTwoFactorSetup();
-      if (mounted) setState(() => _setup = setup);
+      final setup = await context.read<AuthCubit>().beginTwoFactorSetup(
+        method: method,
+        password: password,
+      );
+      if (!mounted) return;
+      setState(() => _setup = setup.provisioningUri == null ? null : setup);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            method == 'email'
+                ? 'Email two-factor authentication is enabled.'
+                : 'Scan the QR code and confirm setup.',
+          ),
+        ),
+      );
     } catch (error) {
       if (mounted) _showError(error);
     } finally {
@@ -210,12 +216,15 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     }
     setState(() => _busy = true);
     try {
-      await context.read<AuthCubit>().confirmTwoFactorSetup(code);
+      final recoveryCodes = await context
+          .read<AuthCubit>()
+          .confirmTwoFactorSetup(code);
       if (mounted) {
         setState(() {
           _setup = null;
           _setupCode.clear();
         });
+        await _showRecoveryCodes(recoveryCodes);
       }
     } catch (error) {
       if (mounted) _showError(error);
@@ -228,14 +237,12 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     final credentials = await _credentialsDialog(
       title: 'Deactivate 2FA?',
       action: 'Deactivate',
-      requiresCode: true,
     );
     if (credentials == null || !mounted) return;
     setState(() => _busy = true);
     try {
       await context.read<AuthCubit>().disableTwoFactor(
         password: credentials.password,
-        code: credentials.code!,
       );
     } catch (error) {
       if (mounted) _showError(error);
@@ -244,32 +251,18 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     }
   }
 
-  Future<void> _deleteAccount(bool requiresCode) async {
-    final credentials = await _credentialsDialog(
-      title: 'Delete your account?',
-      action: 'Delete account',
-      requiresCode: requiresCode,
-      destructive: true,
-    );
-    if (credentials == null || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      await context.read<AuthCubit>().deleteAccount(
-        password: credentials.password,
-        code: credentials.code,
-      );
-    } catch (error) {
-      if (mounted) _showError(error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<String?> _passwordDialog({
+    required String title,
+    required String action,
+  }) async {
+    final result = await _credentialsDialog(title: title, action: action);
+    return result?.password;
   }
 
   Future<({String password, String? code})?> _credentialsDialog({
     required String title,
     required String action,
-    required bool requiresCode,
-    bool destructive = false,
+    bool requiresCode = false,
   }) async {
     final password = TextEditingController();
     final code = TextEditingController();
@@ -298,12 +291,6 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                 decoration: const InputDecoration(
                   labelText: 'Authentication code',
                 ),
-              ),
-            ],
-            if (destructive) ...[
-              const SizedBox(height: 16),
-              const Text(
-                'This permanently removes your account and cannot be undone.',
               ),
             ],
           ],
@@ -336,10 +323,27 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
 
   Future<void> _copySecret() async {
     final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(ClipboardData(text: _setup!.secret));
+    final secret = _setup?.secret;
+    if (secret == null) return;
+    await Clipboard.setData(ClipboardData(text: secret));
     if (!mounted) return;
     messenger.showSnackBar(const SnackBar(content: Text('Secret copied.')));
   }
+
+  Future<void> _showRecoveryCodes(List<String> codes) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: const Text('Save your recovery codes'),
+      content: SingleChildScrollView(child: SelectableText(codes.join('\n'))),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('I saved them'),
+        ),
+      ],
+    ),
+  );
 
   void _showError(Object error) {
     ScaffoldMessenger.of(context)

@@ -59,14 +59,16 @@ class _UserRolesPageState extends State<UserRolesPage> {
                 // Retain assignments that are no longer in the available role list
                 // so they can still be removed.
                 final catalog =
-                    page?.items.map((role) => role.name).toList() ??
-                    const <String>[];
+                    page?.map((role) => role.name).toList() ?? const <String>[];
                 final names = {...catalog, ..._selected}.toList()..sort();
                 return Column(
                   children: [
                     const Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text('Changes are applied immediately.'),
+                      child: Text(
+                        'Saving replaces the complete role list. '
+                        'Every user must retain at least one role.',
+                      ),
                     ),
                     Expanded(
                       child: names.isEmpty
@@ -78,6 +80,16 @@ class _UserRolesPageState extends State<UserRolesPage> {
                               onChanged: _changeRole,
                             ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: FilledButton.icon(
+                        onPressed: _isSaving || _selected.isEmpty
+                            ? null
+                            : _save,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Save roles'),
+                      ),
+                    ),
                     if (_isSaving) const LinearProgressIndicator(),
                   ],
                 );
@@ -86,24 +98,27 @@ class _UserRolesPageState extends State<UserRolesPage> {
     );
   }
 
-  Future<void> _changeRole(String name, bool assign) async {
+  void _changeRole(String name, bool assign) {
+    setState(() {
+      if (assign) {
+        _selected.add(name);
+      } else {
+        _selected.remove(name);
+      }
+    });
+  }
+
+  Future<void> _save() async {
     setState(() => _isSaving = true);
     try {
-      final cubit = context.read<UserCubit>();
-      if (assign) {
-        await cubit.assignRoles(widget.user.id, [name]);
-      } else {
-        await cubit.unassignRoles(widget.user.id, [name]);
-      }
+      await context.read<UserCubit>().updateRoles(
+        widget.user.id,
+        _selected.toList()..sort(),
+      );
       if (!mounted) return;
-      setState(() {
-        if (assign) {
-          _selected.add(name);
-        } else {
-          _selected.remove(name);
-        }
-        _isSaving = false;
-      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Roles updated.')));
+      setState(() => _isSaving = false);
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);

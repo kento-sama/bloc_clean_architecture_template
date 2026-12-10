@@ -5,26 +5,25 @@ class ApiEndpoints {
 
   // Authentication endpoints live in one contract shared by the data source
   // and token-refresh interceptor.
-  static const authLogin = '/auth/login';
-  static const authRegister = '/auth/register';
-  static const authCurrentUser = '/auth/me';
-  static const authLogout = '/auth/logout';
-  static const authRefresh = '/auth/refresh';
-  static const authTwoFactor = '/auth/2fa';
-  static const authTwoFactorChallenge = '$authTwoFactor/challenge';
-  static const authTwoFactorSetup = '$authTwoFactor/setup';
+  static const authLogin = '/v1/auth/login';
+  static const authRegister = '/v1/auth/signup';
+  static const authCurrentUser = '/v1/auth/me';
+  static const authLogout = '/v1/auth/logout';
+  static const authRefresh = '/v1/auth/token/refresh';
+  static const authTwoFactor = '/v1/auth/two-factor';
+  static const authTwoFactorChallenge = '$authTwoFactor/verify';
   static const authTwoFactorConfirm = '$authTwoFactor/confirm';
   static const refreshTokenField = 'refresh_token';
 
-  static const users = '/users';
+  static const users = '/v1/users';
   static String user(String id) => '$users/$id';
-  static String userRoles(String id) => '${user(id)}/roles';
-  static String userPermissions(String id) => '${user(id)}/permissions';
 
-  static const roles = '/roles';
+  static const roles = '/v1/access-control/roles';
   static String role(String id) => '$roles/$id';
-  static String rolePermissions(String id) => '${role(id)}/permissions';
 
-  static const permissions = '/permissions';
+  static const permissions = '/v1/access-control/permissions';
   static String permission(String id) => '$permissions/$id';
+
+  static String userRoles(String centralAuthId) =>
+      '/v1/access-control/users/$centralAuthId/roles';
 }

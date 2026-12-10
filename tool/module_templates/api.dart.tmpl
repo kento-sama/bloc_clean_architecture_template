@@ -13,8 +13,8 @@ class __pascal__RemoteDataSource {
     int page = 1,
   }) async {
     final response = await _dio.get<Object?>(
-      __camel__Path,
-      queryParameters: {'length': length, 'page': page},
+      __camel__ApiPath,
+      queryParameters: {'per_page': length, 'page': page},
     );
     final body = response.data;
     final payload = body is Map && body.containsKey('data') ? body['data'] : body;
@@ -45,14 +45,17 @@ class __pascal__RemoteDataSource {
       value is int ? value : int.tryParse(value?.toString() ?? '') ?? fallback;
 
   Future<void> create(String name) async {
-    await _dio.post<Object?>(__camel__Path, data: {'name': name});
+    await _dio.post<Object?>(__camel__ApiPath, data: {'name': name});
   }
 
   Future<void> update(String id, String name) async {
-    await _dio.put<Object?>('$__camel__Path/${Uri.encodeComponent(id)}', data: {'name': name});
+    await _dio.patch<Object?>(
+      '$__camel__ApiPath/${Uri.encodeComponent(id)}',
+      data: {'name': name},
+    );
   }
 
   Future<void> delete(String id) async {
-    await _dio.delete<Object?>('$__camel__Path/${Uri.encodeComponent(id)}');
+    await _dio.delete<Object?>('$__camel__ApiPath/${Uri.encodeComponent(id)}');
   }
 }

@@ -3,10 +3,12 @@ import 'package:clean_bloc/features/users/domain/entities/user.dart';
 class UserModel extends User {
   const UserModel({
     required super.id,
-    required super.name,
+    required super.firstName,
+    required super.middleName,
+    required super.lastName,
     required super.email,
     required super.roles,
-    required super.directPermissions,
+    required super.status,
   });
 
   factory UserModel.fromJson(Map<String, Object?> json) {
@@ -16,20 +18,17 @@ class UserModel extends User {
         'A user returned by the API must have an id.',
       );
     }
-    if (!json.containsKey('roles') || !json.containsKey('direct_permissions')) {
-      throw const FormatException(
-        'The users API must return roles and direct_permissions separately.',
-      );
+    if (!json.containsKey('roles')) {
+      throw const FormatException('The users API must return roles.');
     }
     return UserModel(
       id: id.toString(),
-      name: json['name']?.toString() ?? '',
+      firstName: json['first_name']?.toString() ?? '',
+      middleName: json['middle_name']?.toString() ?? '',
+      lastName: json['last_name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       roles: _requiredNames(json['roles'], 'roles'),
-      directPermissions: _requiredNames(
-        json['direct_permissions'],
-        'direct_permissions',
-      ),
+      status: json['status']?.toString() ?? 'active',
     );
   }
 
@@ -44,12 +43,4 @@ class UserModel extends User {
         .where((name) => name.isNotEmpty)
         .toList();
   }
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'email': email,
-    'roles': roles,
-    'direct_permissions': directPermissions,
-  };
 }

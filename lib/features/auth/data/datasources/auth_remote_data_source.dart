@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:clean_bloc/core/config/api_endpoints.dart';
+import 'package:clean_bloc/core/data/api_response.dart';
 import 'package:clean_bloc/features/auth/data/models/auth_user_model.dart';
 import 'package:clean_bloc/features/auth/domain/entities/auth_user.dart';
 import 'package:clean_bloc/features/auth/domain/entities/two_factor_setup.dart';
@@ -22,9 +23,12 @@ class AuthRemoteDataSource {
       ApiEndpoints.authLogin,
       data: {'email': email, 'password': password},
     );
-    final body = _unwrap(response.data);
-    final challengeToken = body['challenge_token'];
-    if (body['two_factor_required'] == true || challengeToken != null) {
+    final body = ApiResponse.object(response.data);
+    final twoFactor = body['two_factor'];
+    final challengeToken = twoFactor is Map
+        ? twoFactor['challenge_token']
+        : body['challenge_token'];
+    if (twoFactor != null || challengeToken != null) {
       if (challengeToken is! String || challengeToken.isEmpty) {
         throw const FormatException(
           'The two-factor login response must include a challenge_token.',
@@ -45,14 +49,19 @@ class AuthRemoteDataSource {
   }
 
   Future<({String accessToken, String refreshToken, AuthUser user})> signup({
-    required String name,
+    required String firstName,
+    required String lastName,
+    String? middleName,
     required String email,
     required String password,
   }) async {
     final response = await _dio.post<Object?>(
       ApiEndpoints.authRegister,
       data: {
-        'name': name,
+        'first_name': firstName,
+        'last_name': lastName,
+        if (middleName != null && middleName.isNotEmpty)
+          'middle_name': middleName,
         'email': email,
         'password': password,
         'password_confirmation': password,
@@ -63,76 +72,63 @@ class AuthRemoteDataSource {
 
   Future<AuthUser> currentUser() async {
     final response = await _dio.get<Object?>(ApiEndpoints.authCurrentUser);
-    final body = _objectMap(response.data);
-    final user = body['data'] ?? response.data;
-    return _user(_objectMap(user));
+    final body = ApiResponse.object(response.data);
+    final user = ApiResponse.object(body, field: 'user');
+    final authorization = body['authorization'] is Map
+        ? ApiResponse.object(body, field: 'authorization')
+        : const <String, Object?>{};
+    return _user({...user, ...authorization});
   }
 
   Future<void> logout() async {
     await _dio.post<Object?>(ApiEndpoints.authLogout);
   }
 
-  Future<TwoFactorSetup> beginTwoFactorSetup() async {
-    final response = await _dio.post<Object?>(ApiEndpoints.authTwoFactorSetup);
-    return TwoFactorSetupModel.fromJson(_unwrap(response.data));
+  Future<TwoFactorSetup> beginTwoFactorSetup({
+    required String method,
+    required String password,
+  }) async {
+    final response = await _dio.post<Object?>(
+      ApiEndpoints.authTwoFactor,
+      data: {'password': password, 'method': method},
+    );
+    return TwoFactorSetupModel.fromJson({
+      ...ApiResponse.object(response.data),
+      'method': method,
+    });
   }
 
-  Future<void> confirmTwoFactorSetup(String code) async {
-    await _dio.post<Object?>(
+  Future<List<String>> confirmTwoFactorSetup(String code) async {
+    final response = await _dio.post<Object?>(
       ApiEndpoints.authTwoFactorConfirm,
       data: {'code': code},
     );
+    final body = ApiResponse.object(response.data);
+    return ApiResponse.list(
+      body,
+      field: 'recovery_codes',
+    ).map((value) => value.toString()).toList(growable: false);
   }
 
-  Future<void> disableTwoFactor({
-    required String password,
-    required String code,
-  }) async {
+  Future<void> disableTwoFactor({required String password}) async {
     await _dio.delete<Object?>(
       ApiEndpoints.authTwoFactor,
-      data: {'password': password, 'code': code},
+      data: {'password': password},
     );
-  }
-
-  Future<void> deleteAccount({required String password, String? code}) async {
-    await _dio.delete<Object?>(
-      ApiEndpoints.authCurrentUser,
-      data: {'password': password, 'code': ?code},
-    );
-  }
-
-  Map<String, Object?> _unwrap(Object? response) {
-    final body = _objectMap(response);
-    return body['data'] == null ? body : _objectMap(body['data']);
   }
 
   ({String accessToken, String refreshToken, AuthUser user}) _session(
     Object? response,
   ) {
-    final data = _unwrap(response);
-    final accessToken = data['access_token'];
-    final refreshToken = data['refresh_token'];
-    if (accessToken is! String ||
-        accessToken.isEmpty ||
-        refreshToken is! String ||
-        refreshToken.isEmpty) {
-      throw const FormatException(
-        'Laravel login/register must return non-empty access_token and refresh_token values.',
-      );
-    }
+    final data = ApiResponse.object(response);
+    final accessToken = ApiResponse.requiredString(data, 'access_token');
+    final refreshToken = ApiResponse.requiredString(data, 'refresh_token');
     return (
       accessToken: accessToken,
       refreshToken: refreshToken,
-      user: _user(_objectMap(data['user'])),
+      user: _user(ApiResponse.object(data, field: 'user')),
     );
   }
 
   AuthUser _user(Map<String, Object?> json) => AuthUserModel.fromJson(json);
-
-  Map<String, Object?> _objectMap(Object? value) {
-    if (value is Map) return Map<String, Object?>.from(value);
-    throw const FormatException(
-      'The Laravel API returned an invalid response.',
-    );
-  }
 }

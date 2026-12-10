@@ -7,8 +7,9 @@ import 'package:__package__/features/__snake__/domain/usecases/__singular___use_
 
 class __pascal__Cubit
     extends Cubit<LoadState<PaginatedResult<__pascal__Entity>>> {
-  __pascal__Cubit(this._repository) : super(const LoadState.loading()) {
-    load();
+  __pascal__Cubit(this._repository, {bool loadOnCreate = true})
+      : super(const LoadState.loading()) {
+    if (loadOnCreate) load();
   }
 
   final __pascal__Repository _repository;

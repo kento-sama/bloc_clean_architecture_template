@@ -1,283 +1,115 @@
-# Flutter Laravel Clean Architecture Template
+# Clean BLoC Laravel Template
 
-A responsive Flutter client template for applications backed by a Laravel API.
-It combines feature-first organization, Clean Architecture, flutter_bloc, GoRouter,
-Bootstrap breakpoints, secure token storage, and permission-aware navigation.
-Sanctum and Spatie-style role and permission data are supported by the example
-auth flow.
+A production-oriented Flutter client built with Clean Architecture, BLoC/Cubit, Dio, and GoRouter. It is wired for the `client-api` proxy in front of Central Auth and includes users, roles, and permissions examples.
 
-User, role, and permission features are included as implementation
-examples. They are not required for every project created from this template.
-The Laravel contract is documented in
-[docs/laravel-api-contract.md](docs/laravel-api-contract.md).
+## What “Clean Architecture” means here
 
-## Requirements
+- **Domain**: framework-free business objects, repository contracts, and use cases.
+- **Data**: JSON models, Dio data sources, and repository implementations.
+- **Presentation**: Cubits hold state; screens only render it and collect input.
+- **Core**: configuration, HTTP/token infrastructure, routing, and shared widgets.
+- **Composition**: `app_modules.dart` registers feature navigation. Feature providers create Cubits only when a protected feature route is opened.
 
-- Flutter and Dart SDK versions declared in `pubspec.yaml`
-- A Laravel API that exposes the endpoints used by the project
-- HTTPS in production
-- A secure, CORS-configured API origin
+Dependencies point inward: presentation → domain ← data.
 
-## Setup
+## Start the app
 
-1. Copy `.env.example` to `.env`.
-2. Set `API_BASE_URL` to the Laravel API base URL:
-
-   ```text
-   API_BASE_URL=https://api.example.com/api
-   ```
-
-3. Install packages and generate the Envied configuration:
-
-   ```sh
-   flutter pub get
-   dart run build_runner build --delete-conflicting-outputs
-   ```
-
-4. Run the app:
-
-   ```sh
-   flutter run
-   ```
-
-Envied reads `API_BASE_URL` while code is generated. Regenerate after changing
-the `.env` file. Bundled environment values are not secrets.
-
-For web deployments, secure storage requires HTTPS or localhost. Configure
-Laravel CORS for every web origin that can access the API.
-
-## Rename the project
-
-Rename the Dart package and project metadata with the Makefile command:
+Requirements: a compatible Flutter/Dart SDK and the `client-api`/Central Auth services.
 
 ```sh
-make rename-project inventory_app
-```
-
-Use a lowercase snake-case name. The command:
-
-- Updates `name:` in `pubspec.yaml`.
-- Replaces package imports such as `package:bloc_clean_architecture_template/` in Dart files.
-- Updates web manifest and HTML titles derived from the previous project name.
-- Renames root `.iml` files, including `*_android.iml` files.
-- Updates IntelliJ module references in `.idea/**/*.xml`.
-
-The package name can also be changed directly with Dart:
-
-```sh
-dart run bin/rename_project.dart inventory_app
-```
-
-After renaming, run package generation and resolve dependencies again:
-
-```sh
+cp .env.example .env
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
+flutter run
 ```
 
-## Project structure
+Set `API_BASE_URL` to the **client-api base**, including `/api`:
 
 ```text
-lib/
-  core/
-    config/          API and environment configuration
-    data/            shared HTTP client and secure storage
-    presentation/    shared widgets and responsive helpers
-    routing/         router, authentication, and route guards
-  features/
-    auth/
-    dashboard/
-    <module>/
-  app_modules.dart   feature composition registry
-  main.dart          application entry point
+API_BASE_URL=http://127.0.0.1:8001/api
 ```
 
-Each feature belongs under `lib/features/<module>/` and follows this layout:
+The app bundles this value at code generation time. Re-run `dart run build_runner build` after changing it. Environment values are configuration, not secrets.
 
-```text
-<module>/
-  <module>_config.dart
-  <module>_feature.dart
-  domain/
-    entities/
-    repositories/
-    usecases/
-  data/
-    models/
-    datasources/
-    repositories/
-  presentation/
-    cubits/
-    screens/
-    widgets/
-```
+## Backend setup
 
-Dependencies point inward:
+Configure and run Central Auth and `client-api` first:
 
-- Domain code contains entities, contracts, and use cases.
-- Data code implements repositories and maps API responses to models/entities.
-- Presentation code contains BLoC/Cubit classes and Flutter widgets.
-- Feature entry files provide route metadata, icons, permissions, and pages.
+1. Register `client-api` as a trusted Central Auth application client.
+2. Set `CENTRAL_AUTH_BASE_URL`, client ID, and client secret in `client-api`.
+3. Enable CORS for Flutter web origins.
+4. Seed the API-guard permissions:
+   `users.view`, `users.update`, `users.delete`, `roles.view`, `roles.manage`,
+   `roles.assign`, `permissions.view`, and `permissions.manage`.
+5. Grant at least one role to every local client-api user. The backend rejects an
+   empty complete role list.
 
-## Learning the architecture
+See [the exact Laravel API contract](docs/laravel-api-contract.md). The server remains the authoritative security boundary.
 
-The codebase is arranged as a guided Clean Architecture example:
+## Included features
 
-- **Entity** files are framework-independent business objects.
-- **Repository interfaces** describe what the application needs, not how HTTP
-  or secure storage implements it.
-- **Use cases** expose one small application operation to presentation code.
-- **Models** convert Laravel JSON into entities and validate required fields.
-- **Remote data sources** own Dio calls, paths, request payloads, and envelopes.
-- **Repository implementations** translate remote responses and persist tokens.
-- **Cubits** emit loading, success, and failure states for presentation widgets.
-- **Screens** render state and collect user input without implementing API rules.
-- **Routers** centralize navigation and UI route guards.
+- Sign in, sign up, access-token refresh, and 2FA login.
+- Email or authenticator 2FA setup, confirmation, and deactivation.
+- User list, profile update, disable, and complete role replacement.
+- Role CRUD with permissions submitted in the same request.
+- Permission CRUD.
+- Responsive, permission-aware dashboard and navigation.
 
-Focused comments explain each boundary. Security rules and OTP validation must
-still be enforced by Laravel; client-side comments, permission checks, and
-route redirects are usability and defense-in-depth measures.
+There are intentionally no user-create or direct-user-permission operations because `client-api` does not expose them.
 
-## Scaffold a module
-
-Create a module using a lowercase snake-case name:
+## Add a feature module
 
 ```sh
-dart run bin/clean_module.dart watchlist
+dart run bin/clean_module.dart watchlist_items --endpoint /v1/watchlist-items
 ```
 
-The command creates:
+Omit `--endpoint` to use `/v1/<module_name>`. The generator:
 
-- Domain entity, repository contract, and use cases
-- Data model, remote data source, and repository implementation
-- BLoC/Cubit presentation state
-- Responsive list and form screens
-- Reusable action widgets
-- Feature configuration and feature entry
-- Addressable create and edit routes
+- creates domain, data, Cubit, page, form, and action files;
+- uses a shared singularization helper;
+- adds a lazy feature provider;
+- registers dashboard/router entries and create/edit routes;
+- keeps the API endpoint in the generated config so it is easy to replace.
 
-The generator does not modify `lib/app_modules.dart` or add Laravel routes.
-After generating a module:
-
-1. The generator registers the Cubit in `lib/app.dart`, the feature in
-   `lib/app_modules.dart`, and create/edit routes in
-   `lib/core/routing/app_router.dart`.
-2. Replace the example API paths and entity fields with the real contract.
-3. Add matching Laravel routes and authorization middleware.
-
-Remove a generated module:
+Remove it with:
 
 ```sh
-dart run bin/remove_clean_module.dart watchlist
+dart run bin/remove_clean_module.dart watchlist_items
 ```
 
-Removal requires confirmation and removes only
-`lib/features/watchlist/`. Remove its app-module registration separately.
+Customize generated fields and JSON validation before connecting a real API. Every mutation must remain represented by a use case.
 
-Package imports are generated from the `name:` value in `pubspec.yaml`, so
-renaming the Flutter package does not require changing template imports.
+## Routes and permissions
 
-## Navigation
+GoRouter waits on the initial auth restore before rendering protected routes, redirects unauthenticated users, and checks module/action permissions. Direct URLs for edit pages redirect to the list when the required `extra` object is missing.
 
-GoRouter owns application routes. The app uses route redirects for:
+Client checks improve usability only. Apply equivalent Laravel middleware and validate tenant/ownership rules for every request. A `superadmin` role can provide a UI override, but the backend must implement the corresponding policy.
 
-- Restoring the signed-in session
-- Redirecting unauthenticated users
-- Checking feature list permissions
-- Checking create and update permissions on form routes
-- Handling direct URL refreshes
+## Token policy
 
-Create and edit forms are addressable by route:
+Only Bearer access tokens are attached to API requests. Refresh requests use the refresh-token body and a separate Dio instance. Concurrent 401 responses share one refresh request; retried requests can never recursively refresh.
 
-```text
-/module/create
-/module/:id/edit
-```
+Logout attempts remote revocation, but always clears local tokens. This deliberate offline-safe behavior prevents a user from being trapped in an authenticated UI when the API is unreachable. An access token that could not be revoked remains limited to its server expiry.
 
-The edit route receives the selected entity through GoRouter `extra` for normal
-navigation. Direct URL refreshes may not have that entity state and should
-return to the module list or load the record by ID.
-
-## Account and security
-
-The dashboard profile action opens `/account`, which displays the signed-in
-user's name, email, account ID, roles, and current 2FA state. Security settings
-are intentionally one level deeper at `/account/security`.
-
-Both account screens watch `AuthCubit` rather than duplicating session data.
-After 2FA activation or deactivation, the Cubit refreshes the signed-in user
-from the API so the UI reflects server-confirmed state.
-
-The 2FA flow supports OTP login challenges, authenticator setup by QR code or
-manual Base32 secret entry and confirmation, password-and-OTP deactivation,
-and password confirmation for account deletion. The Flutter app does not
-generate or verify OTPs; Laravel
-owns challenge expiration, token issuance, secret storage, and support-led recovery.
-See [docs/laravel-api-contract.md](docs/laravel-api-contract.md).
-
-Use `AppBackButton` for pages that need a stable back action. It pops an
-existing route and falls back to a module or dashboard route for direct URLs.
-
-## Authorization
-
-Client authorization improves navigation and usability, but is not a security
-boundary.
-
-Use `AuthUser.canAccess(permission)` for UI checks:
-
-```dart
-if (user?.canAccess(moduleCreatePermission) ?? false) {
-  // Show create action.
-}
-```
-
-`canAccess(permission)` grants access when:
-
-- The user has the named permission, or
-- The user has the `superadmin` role.
-
-Apply matching checks to route redirects and form widgets for defense in depth.
-The same rules must be enforced by Laravel:
-
-- Require authentication with Sanctum or the selected auth system.
-- Apply permission middleware to view, create, update, and delete routes.
-- Grant `superadmin` the server-side ability to bypass permission checks.
-- Validate ownership and input independently of the client.
-
-The API should return effective permissions and role names for the signed-in
-user so Flutter can render the correct features and controls.
-
-## Responsive layouts
-
-Layouts use available width rather than platform names. Bootstrap breakpoints
-are:
-
-| Name | Minimum logical width |
-| --- | ---: |
-| xs | 0 px |
-| sm | 576 px |
-| md | 768 px |
-| lg | 992 px |
-| xl | 1200 px |
-| xxl | 1400 px |
-
-The default wide layout starts at `md` (768 px). It can be overridden per
-widget with `ResponsiveLayout.breakpoint`.
+Do not log request bodies, authorization headers, tokens, passwords, OTPs, or authenticator secrets.
 
 ## Testing
-
-Run static analysis and tests:
 
 ```sh
 flutter analyze
 flutter test
 ```
 
-Tests should cover:
+Useful focused tests live under `test/core`, `test/features`, and `test/tool`. Add tests for response parsing, mutation use cases, permission guards, and generated-module helpers when changing those boundaries.
 
-- Entity and API model parsing
-- Repository and use-case behavior
-- Permission and superadmin authorization
-- Narrow and wide layouts
-- Create/edit route navigation
-- Widget authorization fallbacks
+## Production checklist
+
+- Use HTTPS and a correctly configured CORS allowlist.
+- Require mixed-case, numbered passwords of at least 12 characters server-side.
+- Store tokens only in secure storage; never in logs or ordinary preferences.
+- Verify API validation errors do not expose internal details.
+- Enforce users’ permissions, role assignment, and ownership on the server.
+- Add monitoring without sensitive request/token data.
+- Test token expiry, concurrent refresh, offline logout, 403, 422, 5xx, and network timeout paths.
+- Keep `client-api` and Central Auth HTTPS certificates and credentials rotated.
+- Run `flutter analyze` and `flutter test` in CI before release.

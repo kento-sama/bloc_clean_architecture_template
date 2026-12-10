@@ -38,10 +38,8 @@ void main() {
         request.response.statusCode = HttpStatus.ok;
         request.response.write(
           jsonEncode({
-            'data': {
-              'access_token': 'fresh-access-token',
-              'refresh_token': 'rotated-refresh-token',
-            },
+            'access_token': 'fresh-access-token',
+            'refresh_token': 'rotated-refresh-token',
           }),
         );
       } else if (request.uri.path == '/protected') {

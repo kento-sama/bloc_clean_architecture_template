@@ -1,375 +1,185 @@
-# Laravel API Contract
+# client-api / Central Auth contract
 
-This Flutter application calls a Laravel JSON API relative to
-`API_BASE_URL`. The default value is `http://127.0.0.1:8000/api`; copy
-`.env.example` to `.env`, set `API_BASE_URL=https://api.example.com/api`, and
-run `dart run build_runner build --delete-conflicting-outputs`.
-
-The Dio client sends `Accept: application/json` and `Content-Type:
-application/json`. Protected requests send `Authorization: Bearer
-<access_token>`. IDs are opaque strings; the client does not assume integer
-IDs.
-
-## Response envelopes
-
-Authentication sessions and refresh responses are commonly returned directly
-or wrapped by a top-level `data` object. Resource list endpoints accept either
-a top-level JSON array or `{ "data": [...] }`. The client currently does not
-paginate resource lists.
-
-Validation errors should use a non-2xx status, conventionally 422, and include
-a string `message`. Forbidden requests should return 403 and unauthenticated
-requests should return 401. The UI reads `message` directly when present.
+`API_BASE_URL` is the client-api base URL and includes `/api` (for example, `https://api.example.test/api`). All paths below are relative to it. `client-api` supplies Central Auth client credentials; the Flutter app sends only a Bearer access token for protected requests.
 
 ## Authentication
 
-| Method | Path | Auth | Purpose |
-| --- | --- | --- | --- |
-| `POST` | `/auth/login` | Public | Create a session from credentials |
-| `POST` | `/auth/register` | Public | Create an account and session |
-| `POST` | `/auth/refresh` | Refresh token | Rotate the token pair |
-| `GET` | `/auth/me` | Access token | Return the signed-in user |
-| `POST` | `/auth/logout` | Access token | Revoke the current session |
-| `POST` | `/auth/2fa/challenge` | Public with challenge token | Complete a 2FA login |
-| `POST` | `/auth/2fa/setup` | Access token | Begin 2FA activation |
-| `POST` | `/auth/2fa/confirm` | Access token | Confirm and activate 2FA |
-| `DELETE` | `/auth/2fa` | Access token | Deactivate 2FA |
-| `DELETE` | `/auth/me` | Access token | Delete the signed-in account |
+| Method | Relative path |
+| --- | --- |
+| POST | `/v1/auth/signup` |
+| POST | `/v1/auth/login` |
+| POST | `/v1/auth/token/refresh` |
+| POST | `/v1/auth/two-factor/verify` |
+| GET | `/v1/auth/me` |
+| POST | `/v1/auth/logout` |
+| POST / DELETE | `/v1/auth/two-factor` |
+| POST | `/v1/auth/two-factor/confirm` |
 
-Login body:
+Signup:
 
 ```json
 {
-  "email": "student@example.test",
-  "password": "example-password"
+  "first_name": "Ada",
+  "middle_name": "Byron",
+  "last_name": "Lovelace",
+  "email": "ada@example.test",
+  "password": "Production12A",
+  "password_confirmation": "Production12A"
 }
 ```
 
-Registration body:
+`middle_name` is optional. Passwords require at least 12 characters, mixed case, and a number.
+
+Successful login, signup, refresh, and 2FA verification return a top-level token pair. Login/signup also include `user`:
 
 ```json
 {
-  "name": "Example User",
-  "email": "student@example.test",
-  "password": "example-password",
-  "password_confirmation": "example-password"
-}
-```
-
-Login and registration may return:
-
-```json
-{
-  "data": {
-    "access_token": "short-lived-access-token",
-    "refresh_token": "rotating-refresh-token",
-    "user": {
-      "id": "opaque-user-id",
-      "name": "Example User",
-      "email": "student@example.test",
-      "roles": [{"name": "editor"}],
-      "permissions": ["users.view", "roles.view", "reports.export"]
-    }
+  "access_token": "short-lived-token",
+  "refresh_token": "rotating-token",
+  "user": {
+    "id": 7,
+    "first_name": "Ada",
+    "last_name": "Lovelace",
+    "email": "ada@example.test",
+    "two_factor_method": "authenticator"
   }
 }
 ```
 
-Both token fields are required and must be non-empty. The refresh endpoint
-receives the existing refresh token:
+An HTTP 202 2FA login challenge is:
 
 ```json
 {
-  "refresh_token": "current-refresh-token"
-}
-```
-
-It must return the same envelope shape with a newly rotated pair:
-
-```json
-{
-  "data": {
-    "access_token": "new-access-token",
-    "refresh_token": "new-rotating-refresh-token"
+  "message": "A two-factor challenge is required.",
+  "two_factor": {
+    "challenge_token": "short-lived-single-use-token"
   }
 }
 ```
 
-`GET /auth/me` may return a user object directly or under `data`.
+Verify it with `{"challenge_token":"...","code":"123456"}`.
+
+`GET /v1/auth/me` returns:
 
 ```json
 {
-  "data": {
-    "id": "opaque-user-id",
-    "name": "Example User",
-    "email": "student@example.test",
-    "roles": [{"name": "editor"}],
-    "permissions": ["users.view", "roles.view"]
-  }
+  "user": {
+    "id": 7,
+    "first_name": "Ada",
+    "last_name": "Lovelace",
+    "email": "ada@example.test",
+    "two_factor_method": "authenticator"
+  },
+  "authorization": {
+    "roles": ["access-manager"],
+    "permissions": ["users.view", "roles.assign"]
+  },
+  "project_client_id": "client-id"
 }
 ```
 
-`permissions` must contain the user's effective permissions, including
-Spatie role-derived and direct permissions. `roles` must contain names. The
-literal `superadmin` role enables the client-side global UI bypass through
-`canAccess(...)`; Laravel must still enforce its own server-side authorization
-and should grant `superadmin` a matching server-side bypass.
+Authorization is merged into the domain user. The app uses the effective permissions, not direct-permission fields.
 
-The login, registration, and refresh endpoints must not require an access
-token. On a protected 401, the client:
+Enable email codes or begin authenticator setup with `POST /v1/auth/two-factor`
+and `{"password":"...","method":"email|authenticator"}`. Authenticator setup
+returns `secret` and `otpauth_uri` and is completed with `{"code":"123456"}` at
+`/confirm`. Disable either method with `DELETE /v1/auth/two-factor` and
+`{"password":"..."}`.
 
-1. reads the stored refresh token;
-2. sends one refresh request, sharing concurrent refresh attempts;
-3. stores the returned access/refresh pair;
-4. retries the original request once with the new access token.
+## Users
 
-The app clears the stored pair if the refresh returns 401 or 403, if no refresh
-token exists, or if the refresh response omits either token.
-
-## Two-factor authentication
-
-For a user with 2FA enabled, `/auth/login` must return a short-lived,
-single-use challenge instead of access and refresh tokens:
-
-```json
-{
-  "data": {
-    "two_factor_required": true,
-    "challenge_token": "short-lived-opaque-challenge"
-  }
-}
-```
-
-Complete the challenge with:
-
-```json
-POST /auth/2fa/challenge
-{
-  "challenge_token": "short-lived-opaque-challenge",
-  "code": "123456"
-}
-```
-
-Authenticated users begin activation with `POST /auth/2fa/setup`:
-
-```json
-{
-  "data": {
-    "secret": "BASE32-AUTHENTICATOR-SECRET",
-    "provisioning_uri": "otpauth://totp/Example:user@example.test?secret=..."
-  }
-}
-```
-
-The Flutter client renders the provisioning URI as a QR code for Google
-Authenticator and also displays `secret` as a manual setup fallback.
-
-Activation remains pending until `POST /auth/2fa/confirm` receives a valid
-`{"code":"123456"}`. The signed-in user response should include
-`"two_factor_enabled": true`; `two_factor_confirmed_at` is also recognized.
-
-Deactivation uses `DELETE /auth/2fa`:
-
-```json
-{"password":"current-password","code":"123456"}
-```
-
-Account deletion uses `DELETE /auth/me`:
-
-```json
-{"password":"current-password","code":"123456"}
-```
-
-The OTP code is required for account deletion only when 2FA is active. Laravel
-must validate passwords and OTPs, expire challenge tokens, revoke sessions,
-encrypt authenticator secrets. Recovery is managed by technical support.
-
-## Resource endpoints
-
-Protect resource routes with authentication and the action permission.
-Create/update responses should contain the saved object, but the client does
-not currently require a specific create/update response shape.
-
-| Resource | Collection | Record | Required permissions |
-| --- | --- | --- | --- |
-| Users | `/users` | `/users/{id}` | `users.list`, `users.view`, `users.create`, `users.update`, `users.delete` |
-| Roles | `/roles` | `/roles/{id}` | `roles.list`, `roles.view`, `roles.create`, `roles.update`, `roles.delete` |
-| Permissions | `/permissions` | `/permissions/{id}` | `permissions.list`, `permissions.view`, `permissions.create`, `permissions.update`, `permissions.delete` |
-
-Supported operations:
-
-| Method | Path | Payload |
+| Method | Path | Permission |
 | --- | --- | --- |
-| `GET` | Collection | None |
-| `POST` | Collection | Create fields |
-| `PUT` | Record | Update fields |
-| `DELETE` | Record | None |
+| GET | `/v1/users` | `users.view` |
+| GET | `/v1/users/{centralAuthId}` | `users.view` |
+| PATCH | `/v1/users/{centralAuthId}` | `users.update` |
+| DELETE | `/v1/users/{centralAuthId}` | `users.delete` |
 
-Editable fields:
+There is no create endpoint and no direct-user-permission field/endpoint.
 
-* Users: `name`, `email`, and optional `password`
-* Roles: `name`
-* Permissions: `name`
-
-User creation is expected to require `password`. On update, omit `password`
-entirely when the form leaves it blank; the API must retain the existing
-password in that case. Do not accept `roles` or `direct_permissions` in general
-user create/update payloads. Do not accept `permissions` in general role
-create/update payloads. Relationship changes are only supported through the
-dedicated assignment routes below.
-
-## Resource response shapes
-
-### Users
-
-`GET /users` must return a list where every user includes its assigned roles
-and direct permissions separately:
+List response:
 
 ```json
-[
-  {
-    "id": "opaque-user-id",
-    "name": "Example User",
-    "email": "student@example.test",
-    "roles": [{"name": "editor"}],
-    "direct_permissions": [{"name": "reports.export"}]
+{
+  "users": {
+    "data": [
+      {
+        "id": 7,
+        "first_name": "Ada",
+        "middle_name": null,
+        "last_name": "Lovelace",
+        "email": "ada@example.test",
+        "status": "active",
+        "roles": ["member"]
+      }
+    ],
+    "current_page": 1,
+    "last_page": 1,
+    "per_page": 25,
+    "total": 1
   }
-]
+}
 ```
 
-Both `roles` and `direct_permissions` are required lists. Do not merge direct
-permissions into `roles`, and do not return only the effective permission set
-for `direct_permissions`.
+Updates accept `first_name`, optional `middle_name`, `last_name`, `status`, and `email_verified_at`; the app uses PATCH. Deletion disables the Central Auth identity.
 
-### Roles
+## Roles and permissions
 
-`GET /roles` must eager-load assigned permissions:
+All access-control records use the API guard:
+
+| Method | Relative path | Permission |
+| --- | --- | --- |
+| GET | `/v1/access-control/roles` | `roles.view` |
+| POST/PATCH/DELETE | `/v1/access-control/roles[/{id}]` | `roles.manage` |
+| GET | `/v1/access-control/permissions` | `permissions.view` |
+| POST/PATCH/DELETE | `/v1/access-control/permissions[/{id}]` | `permissions.manage` |
+
+List responses are unpaginated:
 
 ```json
-[
-  {
-    "id": "opaque-role-id",
-    "name": "editor",
-    "permissions": [{"name": "users.view"}]
-  }
-]
+{
+  "roles": [
+    {
+      "id": 2,
+      "name": "access-manager",
+      "permissions": [{"id": 3, "name": "roles.manage", "guard_name": "api"}]
+    }
+  ]
+}
 ```
 
-The `permissions` field is required and must be a list.
+Permissions use `{"permissions":[...]}`. Role create/update sends name and the complete `permissions` list in the same request. There are no separate role-permission POST/DELETE endpoints.
 
-### Permissions
-
-```json
-[
-  {
-    "id": "opaque-permission-id",
-    "name": "users.view",
-    "guard_name": "web"
-  }
-]
-```
-
-All permission records must include `id`, `name`, and `guard_name`.
-
-## Relationship assignment endpoints
-
-POST adds assignments and DELETE removes assignments. Both accept a list of
-names and leave unrelated assignments unchanged. The Flutter UI sends one name
-per request whenever a checkbox changes.
-
-| Method | Path | Body | Required permission |
-| --- | --- | --- | --- |
-| `POST`, `DELETE` | `/roles/{role}/permissions` | `{"permissions":["users.view"]}` | `roles.assign_permissions` |
-| `POST`, `DELETE` | `/users/{user}/roles` | `{"roles":["editor"]}` | `users.assign_roles` |
-| `POST`, `DELETE` | `/users/{user}/permissions` | `{"permissions":["reports.export"]}` | `users.assign_permissions` |
-
-Assignment pages additionally require catalog view access:
-
-* Role permissions: `roles.assign_permissions` and `permissions.view`
-* User roles: `users.assign_roles` and `roles.view`
-* User direct permissions: `users.assign_permissions` and `permissions.view`
-
-These view permissions control loading and rendering choices; they do not
-replace the mutation permission. `superadmin` satisfies these UI checks only
-through the client-side `canAccess(...)` behavior.
-
-Validate that submitted names exist and use Spatie assignment APIs. The API
-must apply authorization and validation independently of the Flutter UI.
-
-## Required permissions
-
-Seed these permission names for the three administration modules:
+Assign a user's complete role list with:
 
 ```text
-users.list
+PUT /v1/access-control/users/{centralAuthId}/roles
+{"roles":["member","access-manager"]}
+```
+
+It requires `roles.assign`. The list cannot be empty. A user must not be able to remove their own required administrative role.
+
+## Errors and permissions
+
+Return JSON and meaningful status codes:
+
+- 401: invalid/expired authentication.
+- 403: authenticated but unauthorized.
+- 404: resource not visible or absent.
+- 422: validation failure with `message` and optional Laravel `errors`.
+- 503/5xx: upstream unavailable or server failure.
+
+The allowed permission names are:
+
+```text
 users.view
-users.create
 users.update
 users.delete
-users.assign_roles
-users.assign_permissions
-
-roles.list
 roles.view
-roles.create
-roles.update
-roles.delete
-roles.assign_permissions
-
-permissions.list
+roles.manage
+roles.assign
 permissions.view
-permissions.create
-permissions.update
-permissions.delete
+permissions.manage
 ```
 
-Grant a `superadmin` role server-side access to bypass permission checks. Grant
-assignment permissions only to administrators who should manage relationships.
-
-## Laravel middleware example
-
-```php
-Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/users', [UserController::class, 'index'])
-        ->middleware('permission:users.list');
-    Route::post('/users', [UserController::class, 'store'])
-        ->middleware('permission:users.create');
-    Route::put('/users/{user}', [UserController::class, 'update'])
-        ->middleware('permission:users.update');
-    Route::delete('/users/{user}', [UserController::class, 'destroy'])
-        ->middleware('permission:users.delete');
-
-    Route::get('/roles', [RoleController::class, 'index'])
-        ->middleware('permission:roles.list');
-    Route::post('/roles', [RoleController::class, 'store'])
-        ->middleware('permission:roles.create');
-    Route::put('/roles/{role}', [RoleController::class, 'update'])
-        ->middleware('permission:roles.update');
-    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
-        ->middleware('permission:roles.delete');
-
-    Route::get('/permissions', [PermissionController::class, 'index'])
-        ->middleware('permission:permissions.list');
-    Route::post('/permissions', [PermissionController::class, 'store'])
-        ->middleware('permission:permissions.create');
-    Route::put('/permissions/{permission}', [PermissionController::class, 'update'])
-        ->middleware('permission:permissions.update');
-    Route::delete('/permissions/{permission}', [PermissionController::class, 'destroy'])
-        ->middleware('permission:permissions.delete');
-
-    Route::post('/roles/{role}/permissions', [RoleAccessController::class, 'grantPermissions'])
-        ->middleware('permission:roles.assign_permissions');
-    Route::delete('/roles/{role}/permissions', [RoleAccessController::class, 'revokePermissions'])
-        ->middleware('permission:roles.assign_permissions');
-    Route::post('/users/{user}/roles', [UserAccessController::class, 'assignRoles'])
-        ->middleware('permission:users.assign_roles');
-    Route::delete('/users/{user}/roles', [UserAccessController::class, 'unassignRoles'])
-        ->middleware('permission:users.assign_roles');
-    Route::post('/users/{user}/permissions', [UserAccessController::class, 'grantPermissions'])
-        ->middleware('permission:users.assign_permissions');
-    Route::delete('/users/{user}/permissions', [UserAccessController::class, 'revokePermissions'])
-        ->middleware('permission:users.assign_permissions');
-});
-```
-
-Configure Laravel Sanctum CORS for every web origin used by Flutter web, and
-use HTTPS or localhost for `flutter_secure_storage` in browsers.
+UI permission checks are not security. client-api must enforce middleware and Central Auth identity scoping for every request. Never log tokens, client secrets, passwords, OTPs, or authenticator secrets.

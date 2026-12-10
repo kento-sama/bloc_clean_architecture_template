@@ -10,9 +10,9 @@ import 'package:clean_bloc/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:clean_bloc/features/users/user_config.dart';
 
 class UserFormPage extends StatefulWidget {
-  const UserFormPage({this.user, super.key});
+  const UserFormPage({required this.user, super.key});
 
-  final User? user;
+  final User user;
 
   @override
   State<UserFormPage> createState() => _UserFormPageState();
@@ -20,34 +20,33 @@ class UserFormPage extends StatefulWidget {
 
 class _UserFormPageState extends State<UserFormPage> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  late final TextEditingController _email;
-  late final TextEditingController _password;
+  late final TextEditingController _firstName;
+  late final TextEditingController _middleName;
+  late final TextEditingController _lastName;
+  String _status = 'active';
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.user?.name ?? '');
-    _email = TextEditingController(text: widget.user?.email ?? '');
-    _password = TextEditingController();
+    _firstName = TextEditingController(text: widget.user.firstName);
+    _middleName = TextEditingController(text: widget.user.middleName);
+    _lastName = TextEditingController(text: widget.user.lastName);
+    _status = widget.user.status == 'suspended' ? 'suspended' : 'active';
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _password.dispose();
+    _firstName.dispose();
+    _middleName.dispose();
+    _lastName.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthCubit>().state.value;
-    final requiredPermission = widget.user == null
-        ? userCreatePermission
-        : userUpdatePermission;
-    if (user?.canAccess(requiredPermission) != true) {
+    if (user?.canAccess(userUpdatePermission) != true) {
       return Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(fallback: userPath),
@@ -61,7 +60,7 @@ class _UserFormPageState extends State<UserFormPage> {
     return Scaffold(
       appBar: AppBar(
         leading: const AppBackButton(fallback: userPath),
-        title: Text('${widget.user == null ? 'Create' : 'Edit'} user'),
+        title: const Text('Edit user'),
       ),
       body: ResponsiveFormLayout(
         child: Form(
@@ -69,23 +68,27 @@ class _UserFormPageState extends State<UserFormPage> {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              _field(_name, 'Name', required: true),
-              _field(
-                _email,
-                'Email',
-                required: true,
-                keyboardType: TextInputType.emailAddress,
-                validateEmail: true,
-              ),
-              _field(
-                _password,
-                widget.user == null ? 'Password' : 'New password',
-                required: widget.user == null,
-                obscureText: true,
-                helperText: widget.user == null
+              _field(_firstName, 'First name', required: true),
+              _field(_middleName, 'Middle name (optional)'),
+              _field(_lastName, 'Last name', required: true),
+              DropdownButtonFormField<String>(
+                initialValue: _status,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'active', child: Text('Active')),
+                  DropdownMenuItem(
+                    value: 'suspended',
+                    child: Text('Suspended'),
+                  ),
+                ],
+                onChanged: _isSaving
                     ? null
-                    : 'Leave blank to keep the current password',
+                    : (value) => setState(() => _status = value ?? 'active'),
               ),
+              const SizedBox(height: 16),
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: _isSaving ? null : _save,
@@ -144,19 +147,16 @@ class _UserFormPageState extends State<UserFormPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
     final values = <String, Object?>{
-      'name': _name.text.trim(),
-      'email': _email.text.trim(),
+      'first_name': _firstName.text.trim(),
+      'middle_name': _middleName.text.trim().isEmpty
+          ? null
+          : _middleName.text.trim(),
+      'last_name': _lastName.text.trim(),
+      'status': _status,
     };
-    // An empty password on edit means "leave unchanged"; creation requires it.
-    if (_password.text.isNotEmpty) values['password'] = _password.text;
 
     try {
-      final cubit = context.read<UserCubit>();
-      if (widget.user == null) {
-        await cubit.create(values);
-      } else {
-        await cubit.updateUser(widget.user!.id, values);
-      }
+      await context.read<UserCubit>().updateUser(widget.user.id, values);
       if (mounted) context.go(userPath);
     } catch (error) {
       if (!mounted) return;

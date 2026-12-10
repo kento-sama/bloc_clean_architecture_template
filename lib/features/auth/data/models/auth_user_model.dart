@@ -18,13 +18,15 @@ class AuthUserModel extends AuthUser {
     }
     return AuthUserModel(
       id: id.toString(),
-      name: json['name']?.toString() ?? '',
+      name: _fullName(json),
       email: json['email']?.toString() ?? '',
       permissions: _names(json['permissions']),
       roles: _names(json['roles']),
       twoFactorEnabled:
           json['two_factor_enabled'] == true ||
-          json['two_factor_confirmed_at'] != null,
+          json['two_factor_confirmed_at'] != null ||
+          (json['two_factor_method'] is String &&
+              json['two_factor_method'] != 'disabled'),
     );
   }
 
@@ -39,12 +41,13 @@ class AuthUserModel extends AuthUser {
         .toSet();
   }
 
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'email': email,
-    'permissions': permissions.toList(),
-    'roles': roles.toList(),
-    'two_factor_enabled': twoFactorEnabled,
-  };
+  static String _fullName(Map<String, Object?> json) {
+    final explicit = json['name']?.toString().trim() ?? '';
+    if (explicit.isNotEmpty) return explicit;
+    return [json['first_name'], json['middle_name'], json['last_name']]
+        .whereType<Object>()
+        .map((part) => part.toString().trim())
+        .where((part) => part.isNotEmpty)
+        .join(' ');
+  }
 }

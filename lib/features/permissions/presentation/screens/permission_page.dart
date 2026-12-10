@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:clean_bloc/core/presentation/app_back_button.dart';
 import 'package:clean_bloc/core/presentation/error_message.dart';
 import 'package:clean_bloc/core/presentation/responsive_layout.dart';
-import 'package:clean_bloc/core/presentation/pagination_bar.dart';
 import 'package:clean_bloc/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:clean_bloc/features/permissions/domain/entities/permission.dart';
 import 'package:clean_bloc/features/permissions/presentation/cubits/permission_cubit.dart';
@@ -31,8 +30,7 @@ class PermissionPage extends StatelessWidget {
             )
           : Builder(
               builder: (context) {
-                final page = state.value!;
-                final cubit = context.read<PermissionCubit>();
+                final permissions = state.value!;
                 return Column(
                   children: [
                     Padding(
@@ -52,16 +50,16 @@ class PermissionPage extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: page.items.isEmpty
+                      child: permissions.isEmpty
                           ? const Center(child: Text('No permissions yet.'))
                           : ResponsiveLayout(
                               mobileBuilder: (_) => ListView.separated(
                                 padding: const EdgeInsets.all(16),
-                                itemCount: page.items.length,
+                                itemCount: permissions.length,
                                 separatorBuilder: (_, _) =>
                                     const SizedBox(height: 8),
                                 itemBuilder: (_, index) {
-                                  final permission = page.items[index];
+                                  final permission = permissions[index];
                                   return Card(
                                     child: ListTile(
                                       title: Text(permission.name),
@@ -86,7 +84,7 @@ class PermissionPage extends StatelessWidget {
                                     DataColumn(label: Text('Actions')),
                                   ],
                                   rows: [
-                                    for (final permission in page.items)
+                                    for (final permission in permissions)
                                       DataRow(
                                         cells: [
                                           DataCell(Text(permission.name)),
@@ -100,13 +98,6 @@ class PermissionPage extends StatelessWidget {
                                 ),
                               ),
                             ),
-                    ),
-                    PaginationBar(
-                      currentPage: page.currentPage,
-                      lastPage: page.lastPage,
-                      pageSize: cubit.length,
-                      onPageChanged: cubit.setPage,
-                      onPageSizeChanged: cubit.setPageSize,
                     ),
                   ],
                 );

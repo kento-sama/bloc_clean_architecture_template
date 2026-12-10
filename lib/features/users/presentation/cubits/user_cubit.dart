@@ -6,8 +6,9 @@ import 'package:clean_bloc/features/users/domain/repositories/user_repository.da
 import 'package:clean_bloc/features/users/domain/usecases/user_use_cases.dart';
 
 class UserCubit extends Cubit<LoadState<PaginatedResult<User>>> {
-  UserCubit(this._repository) : super(const LoadState.loading()) {
-    load();
+  UserCubit(this._repository, {bool loadOnCreate = true})
+    : super(const LoadState.loading()) {
+    if (loadOnCreate) load();
   }
 
   final UserRepository _repository;
@@ -40,33 +41,20 @@ class UserCubit extends Cubit<LoadState<PaginatedResult<User>>> {
     await load();
   }
 
-  Future<void> create(Map<String, Object?> values) async {
-    await CreateUser(_repository)(values);
-    await load();
-  }
-
   Future<void> updateUser(String id, Map<String, Object?> values) async {
     await UpdateUser(_repository)(id, values);
     await load();
   }
 
-  Future<void> assignRoles(String id, List<String> roles) async {
-    await AssignUserRoles(_repository)(id, roles);
-    await load();
-  }
-
-  Future<void> unassignRoles(String id, List<String> roles) async {
-    await UnassignUserRoles(_repository)(id, roles);
-    await load();
-  }
-
-  Future<void> grantPermissions(String id, List<String> permissions) async {
-    await GrantUserPermissions(_repository)(id, permissions);
-    await load();
-  }
-
-  Future<void> revokePermissions(String id, List<String> permissions) async {
-    await RevokeUserPermissions(_repository)(id, permissions);
+  Future<void> updateRoles(String id, List<String> roles) async {
+    if (roles.isEmpty) {
+      throw ArgumentError.value(
+        roles,
+        'roles',
+        'At least one role is required.',
+      );
+    }
+    await UpdateUserRoles(_repository)(id, roles);
     await load();
   }
 

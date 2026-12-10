@@ -42,7 +42,7 @@ class AuthRepositoryImpl implements AuthRepository {
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
     );
-    return AuthLoginResult.authenticated(session.user);
+    return AuthLoginResult.authenticated(await _remote.currentUser());
   }
 
   @override
@@ -55,17 +55,21 @@ class AuthRepositoryImpl implements AuthRepository {
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
     );
-    return session.user;
+    return _remote.currentUser();
   }
 
   @override
   Future<AuthUser> signup({
-    required String name,
+    required String firstName,
+    required String lastName,
+    String? middleName,
     required String email,
     required String password,
   }) async {
     final session = await _remote.signup(
-      name: name,
+      firstName: firstName,
+      lastName: lastName,
+      middleName: middleName,
       email: email,
       password: password,
     );
@@ -73,7 +77,7 @@ class AuthRepositoryImpl implements AuthRepository {
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
     );
-    return session.user;
+    return _remote.currentUser();
   }
 
   @override
@@ -87,21 +91,16 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<TwoFactorSetup> beginTwoFactorSetup() => _remote.beginTwoFactorSetup();
+  Future<TwoFactorSetup> beginTwoFactorSetup({
+    required String method,
+    required String password,
+  }) => _remote.beginTwoFactorSetup(method: method, password: password);
 
   @override
-  Future<void> confirmTwoFactorSetup(String code) =>
+  Future<List<String>> confirmTwoFactorSetup(String code) =>
       _remote.confirmTwoFactorSetup(code);
 
   @override
-  Future<void> disableTwoFactor({
-    required String password,
-    required String code,
-  }) => _remote.disableTwoFactor(password: password, code: code);
-
-  @override
-  Future<void> deleteAccount({required String password, String? code}) async {
-    await _remote.deleteAccount(password: password, code: code);
-    await _tokens.clear();
-  }
+  Future<void> disableTwoFactor({required String password}) =>
+      _remote.disableTwoFactor(password: password);
 }

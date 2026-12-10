@@ -54,7 +54,9 @@ class AuthCubit extends Cubit<LoadState<AuthUser?>> {
   }
 
   Future<void> signup({
-    required String name,
+    required String firstName,
+    required String lastName,
+    String? middleName,
     required String email,
     required String password,
   }) async {
@@ -63,7 +65,9 @@ class AuthCubit extends Cubit<LoadState<AuthUser?>> {
       emit(
         LoadState.success(
           await Signup(_repository)(
-            name: name,
+            firstName: firstName,
+            lastName: lastName,
+            middleName: middleName,
             email: email,
             password: password,
           ),
@@ -76,28 +80,35 @@ class AuthCubit extends Cubit<LoadState<AuthUser?>> {
   }
 
   Future<void> logout() async {
-    await Logout(_repository)();
-    emit(const LoadState.success(null));
+    try {
+      await Logout(_repository)();
+    } finally {
+      emit(const LoadState.success(null));
+    }
   }
 
-  Future<TwoFactorSetup> beginTwoFactorSetup() =>
-      BeginTwoFactorSetup(_repository)();
-
-  Future<void> confirmTwoFactorSetup(String code) async {
-    await ConfirmTwoFactorSetup(_repository)(code);
-    emit(LoadState.success(await RestoreSession(_repository)()));
-  }
-
-  Future<void> disableTwoFactor({
+  Future<TwoFactorSetup> beginTwoFactorSetup({
+    required String method,
     required String password,
-    required String code,
   }) async {
-    await DisableTwoFactor(_repository)(password: password, code: code);
-    emit(LoadState.success(await RestoreSession(_repository)()));
+    final setup = await BeginTwoFactorSetup(_repository)(
+      method: method,
+      password: password,
+    );
+    if (method == 'email') {
+      emit(LoadState.success(await RestoreSession(_repository)()));
+    }
+    return setup;
   }
 
-  Future<void> deleteAccount({required String password, String? code}) async {
-    await DeleteAccount(_repository)(password: password, code: code);
-    emit(const LoadState.success(null));
+  Future<List<String>> confirmTwoFactorSetup(String code) async {
+    final recoveryCodes = await ConfirmTwoFactorSetup(_repository)(code);
+    emit(LoadState.success(await RestoreSession(_repository)()));
+    return recoveryCodes;
+  }
+
+  Future<void> disableTwoFactor({required String password}) async {
+    await DisableTwoFactor(_repository)(password: password);
+    emit(LoadState.success(await RestoreSession(_repository)()));
   }
 }
