@@ -1,134 +1,103 @@
-import 'package:dio/dio.dart';
-import 'package:clean_bloc/core/config/api_endpoints.dart';
-import 'package:clean_bloc/core/data/api_response.dart';
-import 'package:clean_bloc/features/auth/data/models/auth_user_model.dart';
-import 'package:clean_bloc/features/auth/domain/entities/auth_user.dart';
-import 'package:clean_bloc/features/auth/domain/entities/two_factor_setup.dart';
-import 'package:clean_bloc/features/auth/data/models/two_factor_setup_model.dart';
+import 'dart:io';
 
-/// Maps the Laravel authentication JSON contract into a domain user.
+import '../../../../core/network/api_client.dart';
+import '../../domain/entities/new_account.dart';
+import '../models/pin_person_model.dart';
+import '../models/sign_in_model.dart';
+
+/// The app never talks to central-auth. Our API does, and hands out its own
+/// session token.
 class AuthRemoteDataSource {
-  // This data source owns HTTP requests and maps Laravel JSON envelopes.
-  const AuthRemoteDataSource(this._dio);
-  final Dio _dio;
+  const AuthRemoteDataSource(this._api);
 
-  Future<
-    ({
-      ({String accessToken, String refreshToken, AuthUser user})? session,
-      String? challengeToken,
-    })
-  >
-  login(String email, String password) async {
-    final response = await _dio.post<Object?>(
-      ApiEndpoints.authLogin,
-      data: {'email': email, 'password': password},
-    );
-    final body = ApiResponse.object(response.data);
-    final twoFactor = body['two_factor'];
-    final challengeToken = twoFactor is Map
-        ? twoFactor['challenge_token']
-        : body['challenge_token'];
-    if (twoFactor != null || challengeToken != null) {
-      if (challengeToken is! String || challengeToken.isEmpty) {
-        throw const FormatException(
-          'The two-factor login response must include a challenge_token.',
-        );
-      }
-      return (session: null, challengeToken: challengeToken);
-    }
-    return (session: _session(body), challengeToken: null);
-  }
+  final ApiClient _api;
 
-  Future<({String accessToken, String refreshToken, AuthUser user})>
-  completeTwoFactorLogin(String challengeToken, String code) async {
-    final response = await _dio.post<Object?>(
-      ApiEndpoints.authTwoFactorChallenge,
-      data: {'challenge_token': challengeToken, 'code': code},
-    );
-    return _session(response.data);
-  }
+  /// Sends [token] with every request from now on, of all features.
+  void useToken(String? token) => _api.token = token;
 
-  Future<({String accessToken, String refreshToken, AuthUser user})> signup({
-    required String firstName,
-    required String lastName,
-    String? middleName,
+  /// Calls [callback] when the server no longer accepts the token.
+  void onSessionEnded(void Function() callback) =>
+      _api.onSessionEnded = callback;
+
+  Future<void> createOrganization(NewAccount account, String name) => _api.post(
+    '/auth/register',
+    data: {..._account(account), 'organization_name': name},
+  );
+
+  Future<void> joinOrganization(NewAccount account) =>
+      _api.post('/auth/join', data: _account(account));
+
+  Future<SignInModel> signIn({
     required String email,
     required String password,
-  }) async {
-    final response = await _dio.post<Object?>(
-      ApiEndpoints.authRegister,
-      data: {
-        'first_name': firstName,
-        'last_name': lastName,
-        if (middleName != null && middleName.isNotEmpty)
-          'middle_name': middleName,
-        'email': email,
-        'password': password,
-        'password_confirmation': password,
-      },
-    );
-    return _session(response.data);
+    required String installationId,
+  }) => _signIn('/auth/login', {
+    'email': email,
+    'password': password,
+    'device': {
+      'installation_id': installationId,
+      'name': Platform.localHostname.isEmpty
+          ? Platform.operatingSystem
+          : Platform.localHostname,
+      'platform': Platform.operatingSystem,
+    },
+  });
+
+  Future<SignInModel> verifyCode(String challengeId, String code) => _signIn(
+    '/auth/two-factor/verify',
+    {'challenge_id': challengeId, 'code': code},
+  );
+
+  Future<SignInModel> keepAccount(String ticket) =>
+      _signIn('/auth/keep-account', {'ticket': ticket});
+
+  Future<SignInModel> signInWithPin({
+    required String userId,
+    required String pin,
+    required String deviceToken,
+  }) => _signIn('/auth/pin-login', {
+    'user_id': userId,
+    'pin': pin,
+  }, headers: _device(deviceToken));
+
+  Future<List<PinPersonModel>> pinPeople(String deviceToken) async {
+    final people = await _api.getWithHeaders(
+      '/auth/pin-members',
+      _device(deviceToken),
+    ) as List;
+    return [
+      for (final json in people.cast<Map<String, dynamic>>())
+        PinPersonModel.fromJson(json),
+    ];
   }
 
-  Future<AuthUser> currentUser() async {
-    final response = await _dio.get<Object?>(ApiEndpoints.authCurrentUser);
-    final body = ApiResponse.object(response.data);
-    final user = ApiResponse.object(body, field: 'user');
-    final authorization = body['authorization'] is Map
-        ? ApiResponse.object(body, field: 'authorization')
-        : const <String, Object?>{};
-    return _user({...user, ...authorization});
-  }
+  Future<void> resendVerification(String email) =>
+      _api.post('/auth/email/resend', data: {'email': email});
 
-  Future<void> logout() async {
-    await _dio.post<Object?>(ApiEndpoints.authLogout);
-  }
+  Future<void> requestPasswordReset(String email) =>
+      _api.post('/auth/password/forgot', data: {'email': email});
 
-  Future<TwoFactorSetup> beginTwoFactorSetup({
-    required String method,
-    required String password,
-  }) async {
-    final response = await _dio.post<Object?>(
-      ApiEndpoints.authTwoFactor,
-      data: {'password': password, 'method': method},
-    );
-    return TwoFactorSetupModel.fromJson({
-      ...ApiResponse.object(response.data),
-      'method': method,
-    });
-  }
+  /// The newest rights and organization of the signed-in person.
+  Future<Map<String, dynamic>> context() async =>
+      await _api.get('/me') as Map<String, dynamic>;
 
-  Future<List<String>> confirmTwoFactorSetup(String code) async {
-    final response = await _dio.post<Object?>(
-      ApiEndpoints.authTwoFactorConfirm,
-      data: {'code': code},
-    );
-    final body = ApiResponse.object(response.data);
-    return ApiResponse.list(
-      body,
-      field: 'recovery_codes',
-    ).map((value) => value.toString()).toList(growable: false);
-  }
+  Future<void> signOut() => _api.post('/auth/logout');
 
-  Future<void> disableTwoFactor({required String password}) async {
-    await _dio.delete<Object?>(
-      ApiEndpoints.authTwoFactor,
-      data: {'password': password},
-    );
-  }
+  Future<SignInModel> _signIn(
+    String path,
+    Map<String, Object?> data, {
+    Map<String, String>? headers,
+  }) async => SignInModel.fromJson(
+    await _api.post(path, data: data, headers: headers) as Map<String, dynamic>,
+  );
 
-  ({String accessToken, String refreshToken, AuthUser user}) _session(
-    Object? response,
-  ) {
-    final data = ApiResponse.object(response);
-    final accessToken = ApiResponse.requiredString(data, 'access_token');
-    final refreshToken = ApiResponse.requiredString(data, 'refresh_token');
-    return (
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-      user: _user(ApiResponse.object(data, field: 'user')),
-    );
-  }
+  Map<String, String> _device(String token) => {'X-Device-Token': token};
 
-  AuthUser _user(Map<String, Object?> json) => AuthUserModel.fromJson(json);
+  Map<String, Object?> _account(NewAccount account) => {
+    'first_name': account.firstName,
+    'last_name': account.lastName,
+    'email': account.email,
+    'password': account.password,
+    'password_confirmation': account.passwordConfirmation,
+  };
 }

@@ -1,7 +1,16 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:clean_bloc/app.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-// Flutter calls main() first when the app starts.
+import 'app/app.dart';
+import 'app/error_observer.dart';
+import 'app/injection.dart';
+import 'core/di.dart';
+import 'features/auth/presentation/bloc/session_bloc.dart';
+
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  Bloc.observer = const ErrorObserver();
+  registerApp();
+  di<SessionBloc>().add(const SessionStarted());
   runApp(const App());
 }

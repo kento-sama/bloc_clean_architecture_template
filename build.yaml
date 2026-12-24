@@ -1,0 +1,9 @@
+# build_runner ignores hidden files. With .env in this list, it notices a change.
+targets:
+  $default:
+    sources:
+      - $package$
+      - lib/**
+      - test/**
+      - pubspec.yaml
+      - .env

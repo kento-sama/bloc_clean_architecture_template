@@ -1,25 +1,49 @@
-import 'package:clean_bloc/features/auth/domain/entities/auth_user.dart';
-import 'package:clean_bloc/features/auth/domain/entities/auth_login_result.dart';
-import 'package:clean_bloc/features/auth/domain/entities/two_factor_setup.dart';
+import '../entities/new_account.dart';
+import '../entities/pin_person.dart';
+import '../entities/session_status.dart';
+import '../entities/sign_in_result.dart';
 
-/// Authentication boundary used by the app layer.
+/// Signs people in and out, and knows who is signed in.
 abstract interface class AuthRepository {
-  // The repository contract separates Cubits/use cases from Dio and Laravel.
-  Future<AuthUser?> currentUser();
-  Future<AuthLoginResult> login(String email, String password);
-  Future<AuthUser> completeTwoFactorLogin(String challengeToken, String code);
-  Future<AuthUser> signup({
-    required String firstName,
-    required String lastName,
-    String? middleName,
-    required String email,
-    required String password,
+  SessionStatus get status;
+
+  /// Every change of [status]: a sign-in, a sign-out, changed rights, or a
+  /// session that the server ended.
+  Stream<SessionStatus> get statusChanges;
+
+  Future<void> createOrganization(
+    NewAccount account, {
+    required String organizationName,
   });
-  Future<void> logout();
-  Future<TwoFactorSetup> beginTwoFactorSetup({
-    required String method,
-    required String password,
-  });
-  Future<List<String>> confirmTwoFactorSetup(String code);
-  Future<void> disableTwoFactor({required String password});
+
+  /// For people whom an owner added by email.
+  Future<void> joinOrganization(NewAccount account);
+
+  Future<SignInResult> signIn(String email, String password);
+
+  Future<SignInResult> verifyCode(String challengeId, String code);
+
+  /// Stops the deletion of the account and signs in.
+  Future<SignInResult> keepAccount(String ticket);
+
+  /// People who can sign in with a PIN here. Empty on an unknown device.
+  Future<List<PinPerson>> pinPeople();
+
+  Future<SignInResult> signInWithPin(String userId, String pin);
+
+  Future<void> resendVerification(String email);
+
+  Future<void> requestPasswordReset(String email);
+
+  /// Continues the session of the last run, also without a connection.
+  Future<void> restore();
+
+  /// Gets the rights and the organization from the server again.
+  Future<void> refresh();
+
+  /// Forgets the session here, and ends it on the server when possible.
+  Future<void> signOut();
+
+  /// Forgets the session here, because the server has already ended it.
+  Future<void> endSession(SessionEnd reason);
 }
