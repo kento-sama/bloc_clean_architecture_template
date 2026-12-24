@@ -6,18 +6,19 @@ Turns a copy of the starter into your own project: it replaces the name of the
 starter in the code, the Android, iOS and Windows projects and the docs.
 It works once and then removes itself.
 
-  dart run tool/rename_app.dart "Booking Desk" --org=com.example
+  dart run tool/rename_app.dart "Booking Desk" --org=com.mycompany
 
   <name>          What people see. Letters, digits, spaces and hyphens.
   --org=<domain>  Your domain backwards. The app stores know the app by it, so
-                  it cannot change after the release. Default: com.pecore.
+                  it cannot change after the release. Default: com.example,
+                  a placeholder that Google Play refuses.
   --check         Only check the names. Change nothing.
   --skip-install  Do not run flutter pub get and dart format afterwards.
   --help          Show this text.
 ''';
 
 const _starterPackage = 'starter_app';
-const _starterOrg = 'com.pecore';
+const _starterOrg = 'com.example';
 
 Future<void> main(List<String> arguments) async {
   if (arguments.contains('--help') || arguments.contains('-h')) {
@@ -111,7 +112,7 @@ class AppNames {
     if (orgParts.length < 2 ||
         !orgParts.every(RegExp(r'^[a-z][a-z0-9]*$').hasMatch)) {
       throw const RenameAppException(
-        'The organization must look like com.example: lower case letters and '
+        'The organization must look like com.mycompany: lower case letters and '
         'digits, with at least one dot.',
       );
     }
@@ -139,7 +140,7 @@ class AppNames {
   /// Booking Desk
   final String title;
 
-  /// com.example
+  /// com.mycompany
   final String org;
 
   late final List<String> _words = title

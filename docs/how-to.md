@@ -6,12 +6,12 @@
 Do this first, once, in your **copy** of this folder:
 
 ```powershell
-dart run tool/rename_app.dart "Booking Desk" --org=com.example
+dart run tool/rename_app.dart "Booking Desk" --org=com.mycompany
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--org=com.example` | Your domain backwards. The app stores know the app by it, so it cannot change after the release. The default is `com.pecore` |
+| `--org=com.mycompany` | Your domain backwards. The app stores know the app by it, so it cannot change after the release. The default is `com.example`, a placeholder that Google Play refuses |
 | `--skip-install` | Does not run `flutter pub get` and `dart format` afterwards |
 | `--help` | Shows the options |
 
@@ -21,8 +21,8 @@ It changes:
 | --- | --- | --- |
 | Name that people see, on every platform | `Starter App` | `Booking Desk` |
 | Dart package and its imports | `starter_app` | `booking_desk` |
-| Android application, with the folder of `MainActivity.kt` | `com.pecore.starter_app` | `com.example.booking_desk` |
-| iOS application | `com.pecore.starterApp` | `com.example.bookingDesk` |
+| Android application, with the folder of `MainActivity.kt` | `com.example.starter_app` | `com.mycompany.booking_desk` |
+| iOS application | `com.example.starterApp` | `com.mycompany.bookingDesk` |
 
 - It checks the name first. If it refuses, nothing has changed.
 - Afterwards it removes itself, its test and this section, because it only works once.
@@ -174,7 +174,7 @@ Afterwards set the address back, and run `dart run build_runner build` again.
 
 Before the first release:
 
-- [ ] Check the application ID, `com.pecore.starter_app` on Android and `com.pecore.starterApp` on iOS. It cannot change after the release.
+- [ ] Check the application ID, `com.example.starter_app` on Android and `com.example.starterApp` on iOS. `com.example` is a placeholder that Google Play refuses, and the ID cannot change after the release.
 - [ ] Set up signing in `android/app/build.gradle.kts`. It uses the debug key now, which Google Play refuses. [Flutter explains how](https://docs.flutter.dev/deployment/android#sign-the-app). Never commit the key.
 - [ ] Choose a signing team in Xcode. An iOS build needs a Mac.
 - [ ] Replace the [icons and the logo](branding.md).

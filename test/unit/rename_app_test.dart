@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../tool/rename_app.dart';
 
 final _starterName = RegExp(
-  r'com[./\\]pecore|Starter App|starter[-_]api|starter_app|starterApp|starter only',
+  r'com[./\\]example|Starter App|starter[-_]api|starter_app|starterApp|starter only',
 );
 const _icon = 'windows/runner/resources/app_icon.ico';
 
@@ -86,8 +86,8 @@ void main() {
   test('keeping the organization keeps its folder', () {
     renameApp(root, AppNames('Clinic'));
     expect(
-      read('android/app/src/main/kotlin/com/pecore/clinic/MainActivity.kt'),
-      contains('package com.pecore.clinic'),
+      read('android/app/src/main/kotlin/com/example/clinic/MainActivity.kt'),
+      contains('package com.example.clinic'),
     );
   });
 
