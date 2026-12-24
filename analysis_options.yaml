@@ -5,7 +5,12 @@ analyzer:
     - build/**
     - android/**
     - ios/**
-    - web/**
     - windows/**
-    - macos/**
-    - linux/**
+  language:
+    strict-casts: true
+
+linter:
+  rules:
+    - unawaited_futures
+    - prefer_single_quotes
+    - always_declare_return_types
