@@ -22,7 +22,7 @@ The app for Android, iOS and Windows. People sign in through central-auth, and s
 Is this your copy of the starter? Then [give it your own name](docs/how-to.md#give-the-starter-your-own-name):
 
 ```powershell
-dart run tool/rename_app.dart "Booking Desk" --org=com.example
+dart run tool/rename_app.dart "Booking Desk" --org=com.mycompany
 ```
 
 <!-- /starter only -->

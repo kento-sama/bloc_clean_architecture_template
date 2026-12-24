@@ -1,4 +1,4 @@
-package com.pecore.starter_app
+package com.example.starter_app
 
 import io.flutter.embedding.android.FlutterActivity
 
